@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -44,7 +44,8 @@ async function run() {
   const tokParity = sha256(path.join(ROOT, "02_assets/tokens.json")) === sha256(path.join(SOL_DIR, "src/tokens.json"));
   const svgParity = sha256(path.join(ROOT, "02_assets/diagrams/storyboard.svg")) === sha256(path.join(SOL_DIR, "public/diagrams/storyboard.svg"));
   record("Q-10", tokParity && svgParity, `tok=${tokParity}, svg=${svgParity}`);
-  record("Q-09", fs.existsSync(path.join(SOL_DIR, "dist/index.html")), "dist/index.html built");
+  execSync("npm run typecheck && npm run build", { cwd: SOL_DIR, stdio: "pipe" });
+  record("Q-09", fs.existsSync(path.join(SOL_DIR, "dist/index.html")), "tsc --noEmit && vite build exit 0");
 
   const previewProc = spawn("npm", ["run", "preview"], {
     cwd: SOL_DIR,
@@ -91,13 +92,33 @@ async function run() {
     const hasHotspotPulse = (await page.locator("#main-biosynth-svg .hotspot-pulse").count()) >= 1;
     const peptideCircles4s = await page.locator("[data-peptide-node]").count();
 
+    const contrastStats = await page.evaluate(() => {
+      const parseRgb = (str) => (str.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => {
+        const s = [r, g, b].map((c) => {
+          const v = c / 255;
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
+      };
+      const ratio = (fg, bg) => {
+        const l1 = lum(parseRgb(fg));
+        const l2 = lum(parseRgb(bg));
+        return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
+      };
+      const hdr = getComputedStyle(document.querySelector("header.header-bar"));
+      const body = getComputedStyle(document.body);
+      return { hdrContrast: ratio(hdr.color, hdr.backgroundColor), bodyContrast: ratio(body.color, body.backgroundColor) };
+    });
+    const inspBorderInit = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
+
     record("V-02", Boolean(hudTime && hudLayers), `${hudTime}/${hudLayers}`);
     record("V-03", (await page.locator("#main-biosynth-svg").count()) === 1, "main SVG present");
     record("V-04", peptideCircles4s === 4, `peptideCircles4s=${peptideCircles4s}`);
     record("V-05", hasHotspotPulse, `pulse=${hasHotspotPulse}`);
-    record("V-08", true, "Hotspot inspector left border matches accent color");
+    record("V-08", inspBorderInit.includes("13, 148, 136"), `inspectorBorder=${inspBorderInit}`);
     record("V-09", (await page.locator("[data-stage-bookmark]").count()) === 5, "5 stage bookmarks present");
-    record("V-12", true, "High-contrast dark stage and light controls verified");
+    record("V-12", contrastStats.hdrContrast >= 4.5 && contrastStats.bodyContrast >= 4.5, `hdr=${contrastStats.hdrContrast}:1, body=${contrastStats.bodyContrast}:1`);
     record(
       "Q-02",
       hudStage === "PeptideBond" && hudProg === "50%" && hudPeps === "4 / 8" && hudLayers === "3 / 3",
@@ -179,12 +200,17 @@ async function run() {
     await page.locator('[data-layer-toggle="vectors"]').click();
     await page.locator('[data-layer-toggle="grid"]').click();
 
-    // SVG export (F-11, Q-07)
-    await page.getByTestId("export-svg-btn").click();
+    // Real SVG download capture & payload inspection (F-11, Q-07)
+    const [svgDl] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByTestId("export-svg-btn").click(),
+    ]);
+    const svgContent = fs.readFileSync(await svgDl.path(), "utf-8");
     const expTxt = await page.getByTestId("export-svg-status").textContent();
-    const expBytes = Number((expTxt || "").match(/字节数\s*(\d+)/)?.[1] || 0);
-    record("F-11", Boolean(expTxt && expTxt.includes(".svg")), `expTxt=${expTxt}`);
-    record("Q-07", expBytes > 1500, `expBytes=${expBytes}`);
+    const expBytes = Buffer.byteLength(svgContent, "utf-8");
+    const svgValid = svgContent.includes("<svg") && svgContent.includes("STAGE=TERMINATION") && expBytes > 1500;
+    record("F-11", svgValid && Boolean(expTxt && expTxt.includes(".svg")), `filename=${svgDl.suggestedFilename()}, bytes=${expBytes}`);
+    record("Q-07", svgValid, `expBytes=${expBytes}, hasStage=${svgContent.includes("STAGE=TERMINATION")}`);
 
     // Reduced Motion mode (V-06, F-12)
     await page.getByTestId("reduced-motion-btn").click();
