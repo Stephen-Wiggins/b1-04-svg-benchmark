@@ -44,8 +44,14 @@ async function run() {
   const tokParity = sha256(path.join(ROOT, "02_assets/tokens.json")) === sha256(path.join(SOL_DIR, "src/tokens.json"));
   const svgParity = sha256(path.join(ROOT, "02_assets/diagrams/storyboard.svg")) === sha256(path.join(SOL_DIR, "public/diagrams/storyboard.svg"));
   record("Q-10", tokParity && svgParity, `tok=${tokParity}, svg=${svgParity}`);
-  execSync("npm run typecheck && npm run build", { cwd: SOL_DIR, stdio: "pipe" });
-  record("Q-09", fs.existsSync(path.join(SOL_DIR, "dist/index.html")), "tsc --noEmit && vite build exit 0");
+  let buildOk = false;
+  try {
+    execSync("npm run typecheck && npm run build", { cwd: SOL_DIR, stdio: "pipe" });
+    buildOk = fs.existsSync(path.join(SOL_DIR, "dist/index.html"));
+  } catch (err) {
+    console.error("Q-09 build failed:", err?.message || err);
+  }
+  record("Q-09", buildOk, `tscAndViteBuildExit0=${buildOk}`);
 
   const previewProc = spawn("npm", ["run", "preview"], {
     cwd: SOL_DIR,
