@@ -1,0 +1,129 @@
+:root {
+  --bg-navy: #081221;
+  --surface: #f8fafc;
+  --card: #ffffff;
+  --border: #e2e8f0;
+  --blue: #2563eb;
+  --teal: #0d9488;
+  --amber: #f59e0b;
+  --violet: #7c3aed;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  color: #0f172a;
+  font-family: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  line-height: 1.5;
+  overflow-x: clip;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.header-bar {
+  background: var(--bg-navy);
+  color: #ffffff;
+  padding: 16px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.header-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.page-wrap {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+
+.hud-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stage-layout {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.btn {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  color: #0f172a;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.btn.active {
+  background: #0d9488;
+  border-color: #0d9488;
+  color: #ffffff;
+}
+
+.hotspot-pulse {
+  animation: ringPulse 1.4s ease-in-out infinite;
+}
+
+[data-reduced-motion="true"] .hotspot-pulse {
+  animation: none !important;
+}
+
+@keyframes ringPulse {
+  0%,
+  100% {
+    opacity: 0.9;
+    stroke-width: 3;
+  }
+  50% {
+    opacity: 0.35;
+    stroke-width: 6;
+  }
+}
+
+@media (max-width: 960px) {
+  .hud-grid,
+  .stage-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .page-wrap {
+    padding: 14px;
+  }
+}
