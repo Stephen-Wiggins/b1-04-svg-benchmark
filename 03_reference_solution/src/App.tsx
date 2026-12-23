@@ -177,7 +177,18 @@ function Gear3D({
   );
 }
 
-function playMusicBoxChime(ctx: AudioContext, freqHz: number) {
+interface ActiveAudioVoice {
+  master: GainNode;
+  oscs: OscillatorNode[];
+  stopped: boolean;
+  timerId: number | null;
+}
+
+function playMusicBoxChime(
+  ctx: AudioContext,
+  freqHz: number,
+  registry: Set<ActiveAudioVoice>,
+) {
   const now = ctx.currentTime;
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.001, now);
@@ -185,6 +196,7 @@ function playMusicBoxChime(ctx: AudioContext, freqHz: number) {
   master.gain.exponentialRampToValueAtTime(0.0005, now + 0.65);
   master.connect(ctx.destination);
 
+  const oscs: OscillatorNode[] = [];
   [1, 2.0, 3.01].forEach((mult, idx) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -194,8 +206,30 @@ function playMusicBoxChime(ctx: AudioContext, freqHz: number) {
     osc.connect(g);
     g.connect(master);
     osc.start(now);
-    osc.stop(now + 0.68);
+    oscs.push(osc);
   });
+
+  const voice: ActiveAudioVoice = { master, oscs, stopped: false, timerId: null };
+  registry.add(voice);
+  voice.timerId = window.setTimeout(() => {
+    if (!voice.stopped) {
+      voice.stopped = true;
+      try {
+        master.disconnect();
+      } catch {
+        // ignore disconnected
+      }
+      const stopNow = ctx.currentTime;
+      oscs.forEach((osc) => {
+        try {
+          osc.stop(stopNow);
+        } catch {
+          // ignore stopped
+        }
+      });
+    }
+    registry.delete(voice);
+  }, 700);
 }
 
 function HotspotMiniDiagram({ hotspot, gearAngle, wingDeg }: { hotspot: HotspotId; gearAngle: number; wingDeg: number }) {
@@ -269,10 +303,48 @@ export function App() {
   const timeRef = useRef<number>(4.0);
   const audioEnabledRef = useRef<boolean>(true);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const activeAudioVoicesRef = useRef<Set<ActiveAudioVoice>>(new Set());
+
+  const stopActiveAudioVoices = () => {
+    const ctx = audioCtxRef.current;
+    const now = ctx ? ctx.currentTime : 0;
+    activeAudioVoicesRef.current.forEach((voice) => {
+      if (voice.timerId !== null) {
+        window.clearTimeout(voice.timerId);
+        voice.timerId = null;
+      }
+      if (!voice.stopped) {
+        voice.stopped = true;
+        try {
+          if (ctx) {
+            voice.master.gain.cancelScheduledValues(now);
+            voice.master.gain.setValueAtTime(0.0001, now);
+          }
+          voice.master.disconnect();
+        } catch {
+          // ignore already disconnected nodes
+        }
+        voice.oscs.forEach((osc) => {
+          try {
+            osc.stop(now);
+          } catch {
+            // ignore already stopped oscillators
+          }
+        });
+      }
+    });
+    activeAudioVoicesRef.current.clear();
+  };
 
   useEffect(() => {
     audioEnabledRef.current = audioEnabled;
   }, [audioEnabled]);
+
+  useEffect(() => {
+    return () => {
+      stopActiveAudioVoices();
+    };
+  }, []);
 
   const ensureAudioContext = (): AudioContext | null => {
     try {
@@ -290,6 +362,7 @@ export function App() {
   };
 
   const jumpToTime = (nextSec: number, nextPlaying?: boolean) => {
+    stopActiveAudioVoices();
     const clamped = Math.max(0, Math.min(DURATION, nextSec));
     timeRef.current = clamped;
     setTimeSec(clamped);
@@ -297,7 +370,7 @@ export function App() {
     if (typeof nextPlaying === "boolean") {
       setPlaying(nextPlaying);
     }
-    if (audioEnabledRef.current) {
+    if (audioEnabledRef.current && nextPlaying !== false) {
       ensureAudioContext();
     }
   };
@@ -323,7 +396,7 @@ export function App() {
         if (crossed.length > 0) {
           const ctx = ensureAudioContext();
           if (ctx) {
-            crossed.forEach((n) => playMusicBoxChime(ctx, n.freqHz));
+            crossed.forEach((n) => playMusicBoxChime(ctx, n.freqHz, activeAudioVoicesRef.current));
           }
         }
       }
@@ -418,6 +491,8 @@ export function App() {
     const next = !playing;
     if (next && audioEnabledRef.current) {
       ensureAudioContext();
+    } else if (!next) {
+      stopActiveAudioVoices();
     }
     setPlaying(next);
   };
@@ -425,7 +500,10 @@ export function App() {
   const handleToggleReducedMotion = () => {
     setReducedMotion((prev) => {
       const next = !prev;
-      if (next) setPlaying(false);
+      if (next) {
+        stopActiveAudioVoices();
+        setPlaying(false);
+      }
       return next;
     });
   };
@@ -434,10 +512,9 @@ export function App() {
     setAudioEnabled((prev) => {
       const next = !prev;
       if (next) {
-        const ctx = ensureAudioContext();
-        if (ctx) {
-          playMusicBoxChime(ctx, latestNote.freqHz);
-        }
+        ensureAudioContext();
+      } else {
+        stopActiveAudioVoices();
       }
       return next;
     });

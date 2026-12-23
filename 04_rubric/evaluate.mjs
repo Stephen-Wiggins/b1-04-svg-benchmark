@@ -116,9 +116,29 @@ async function run() {
         const l2 = lum(parseRgb(bg));
         return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
       };
+      const compositeBg = (fgRgba, baseRgb) => {
+        const nums = fgRgba.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 1];
+        const a = nums.length >= 4 ? nums[3] : 1;
+        return [
+          Math.round(nums[0] * a + baseRgb[0] * (1 - a)),
+          Math.round(nums[1] * a + baseRgb[1] * (1 - a)),
+          Math.round(nums[2] * a + baseRgb[2] * (1 - a)),
+        ];
+      };
       const hdr = getComputedStyle(document.querySelector("header.header-bar"));
       const body = getComputedStyle(document.body);
-      return { hdrContrast: ratio(hdr.color, hdr.backgroundColor), bodyContrast: ratio(body.color, body.backgroundColor) };
+      const inspCard = document.querySelector('[data-testid="hotspot-inspector"]');
+      const inspP = inspCard?.querySelector("p");
+      const inspBg = inspCard ? compositeBg(getComputedStyle(inspCard).backgroundColor, [4, 7, 14]) : [12, 18, 28];
+      const inspRoleContrast = inspP ? ratio(getComputedStyle(inspP).color, `rgb(${inspBg.join(",")})`) : 0;
+      const stageStory = document.querySelector("#main-luminabox-svg text");
+      const stageTextContrast = stageStory ? ratio(getComputedStyle(stageStory).fill || "rgb(248,250,252)", "rgb(8,17,30)") : 0;
+      return {
+        hdrContrast: ratio(hdr.color, hdr.backgroundColor),
+        bodyContrast: ratio(body.color, body.backgroundColor),
+        inspRoleContrast,
+        stageTextContrast,
+      };
     });
 
     const inspBorderInit = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
@@ -154,7 +174,14 @@ async function run() {
     record("V-05", hasHotspotPulse && dimCountInit === 3 && Boolean(focusCalloutInit?.includes("音筒钢梳")), `pulse=${hasHotspotPulse}, dim=${dimCountInit}, callout=${focusCalloutInit}`);
     record("V-08", inspBorderInit.includes("217, 119, 6") && hasMiniSvg && liveChipsInit === 3, `border=${inspBorderInit}, miniSvg=${hasMiniSvg}, chips=${liveChipsInit}`);
     record("V-09", (await page.locator("[data-stage-bookmark]").count()) === 5, "5 stage bookmarks present");
-    record("V-12", contrastStats.hdrContrast >= 4.5 && contrastStats.bodyContrast >= 4.5, `hdr=${contrastStats.hdrContrast}:1, body=${contrastStats.bodyContrast}:1`);
+    record(
+      "V-12",
+      contrastStats.hdrContrast >= 4.5 &&
+        contrastStats.bodyContrast >= 4.5 &&
+        contrastStats.inspRoleContrast >= 4.5 &&
+        contrastStats.stageTextContrast >= 4.5,
+      `hdr=${contrastStats.hdrContrast}:1, body=${contrastStats.bodyContrast}:1, insp=${contrastStats.inspRoleContrast}:1, stage=${contrastStats.stageTextContrast}:1`,
+    );
     record("Q-02", hudStage === "CombPluck" && hudNotes === "7 / 16" && hudLayers === "3 / 3", `${hudStage}/${hudNotes}/${hudLayers}`);
     await page.screenshot({ path: path.join(ssDir, "01_svg_stage_4s.png"), fullPage: false });
 
@@ -180,12 +207,32 @@ async function run() {
     const wrapCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await wrapCtx.addInitScript(() => {
       const chimes = [];
+      const oscTracker = { activeOscCount: 0, stopCalls: 0 };
       window.__audioChimes = chimes;
+      window.__oscTracker = oscTracker;
       const OrigAC = window.AudioContext || window.webkitAudioContext;
       if (!OrigAC) return;
       window.AudioContext = class extends OrigAC {
         createOscillator() {
           const osc = super.createOscillator();
+          const origStart = osc.start.bind(osc);
+          const origStop = osc.stop.bind(osc);
+          let isLive = false;
+          osc.start = (when) => {
+            if (!isLive) {
+              isLive = true;
+              oscTracker.activeOscCount += 1;
+            }
+            return origStart(when);
+          };
+          osc.stop = (when) => {
+            if (isLive) {
+              isLive = false;
+              oscTracker.activeOscCount = Math.max(0, oscTracker.activeOscCount - 1);
+              oscTracker.stopCalls += 1;
+            }
+            return origStop(when);
+          };
           const origSet = osc.frequency.setValueAtTime.bind(osc.frequency);
           osc.frequency.setValueAtTime = (val, t) => {
             const svg = document.getElementById("main-luminabox-svg");
@@ -315,24 +362,41 @@ async function run() {
       chimesBloom[0].domCommittedSec >= 5.3 &&
       chimesBloom[0].domCommittedSec <= 5.36;
 
-    // Case 2: 7.50s -> WindUp (0.00s) -> 1.35s
+    // Case 2: 7.50s -> WindUp (0.00s) -> 1.35s (verifies immediate voice stop on jump + zero stale chimes)
     await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "7.5");
+      setter.call(el, "7.3");
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.runFor(40);
+    await wrapPage.clock.runFor(220); // crosses 7.45s C6 so active oscillators are live
+    const activeOscBeforeJump = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
     await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
     await wrapPage.locator('[data-stage-bookmark="WindUp"]').click();
+    const activeOscAfterZeroJump = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
     await wrapPage.clock.runFor(1350);
     const chimesAfterZeroJump = await wrapPage.evaluate(() => [...window.__audioChimes]);
-    const zeroJumpClean = chimesAfterZeroJump.length === 0;
+    const zeroJumpClean = activeOscBeforeJump > 0 && activeOscAfterZeroJump === 0 && chimesAfterZeroJump.length === 0;
     await wrapPage.getByTestId("play-pause-btn").click();
-    console.log("AUDIO_SYNC_1178:", JSON.stringify({ chimesImmediateAt520, chimesBloom, chimesAfterZeroJump, bloomSyncOk, zeroJumpClean }));
+
+    // Case 3: Mute -> Unmute must trigger ZERO extra chimes (no replay of latestNote on unmute)
+    await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
+    await wrapPage.getByTestId("audio-toggle-btn").click(); // mute
+    await wrapPage.getByTestId("audio-toggle-btn").click(); // unmute
+    const chimesOnUnmute = await wrapPage.evaluate(() => window.__audioChimes.length);
+    console.log("AUDIO_SYNC_1178:", JSON.stringify({
+      chimesImmediateAt520,
+      chimesBloom,
+      activeOscBeforeJump,
+      activeOscAfterZeroJump,
+      chimesAfterZeroJump,
+      chimesOnUnmute,
+      bloomSyncOk,
+      zeroJumpClean,
+    }));
 
     // Stage interval boundaries + inverse gear ratio check (F-05, F-14, Q-03, Q-04)
     const boundaryCases = [
@@ -559,7 +623,11 @@ async function run() {
     const playDisabled = await page.getByTestId("play-pause-btn").isDisabled();
     const audioDefaultOn = (await page.getByTestId("audio-toggle-btn").textContent())?.includes("开启");
     record("V-06", redAttr === "true", `data-reduced-motion=${redAttr}`);
-    record("F-12", redAttr === "true" && playDisabled && Boolean(audioDefaultOn) && bloomSyncOk && zeroJumpClean, `disabled=${playDisabled}, audioDefaultOn=${audioDefaultOn}, bloomSyncOk=${bloomSyncOk}, zeroJumpClean=${zeroJumpClean}`);
+    record(
+      "F-12",
+      redAttr === "true" && playDisabled && Boolean(audioDefaultOn) && bloomSyncOk && zeroJumpClean && chimesOnUnmute === 0,
+      `disabled=${playDisabled}, audioDefaultOn=${audioDefaultOn}, bloomSyncOk=${bloomSyncOk}, zeroJumpClean=${zeroJumpClean}, chimesOnUnmute=${chimesOnUnmute}`,
+    );
 
     await page.locator('[data-layer-toggle="acoustic"]').click();
     const exp800 = await captureAndVerifyExportPair(page, {
