@@ -63,7 +63,40 @@ body {
   display: grid;
   grid-template-columns: 1.65fr 1fr;
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
+}
+
+.stage-bookmarks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.stage-bookmarks .btn {
+  padding: 7px 6px;
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.codon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+.codon-pill.active {
+  background: #e0f2fe;
+  color: #0369a1;
+  border-color: #38bdf8;
 }
 
 .card {
@@ -117,10 +150,14 @@ body {
   }
 }
 
-@media (max-width: 960px) {
+  @media (max-width: 960px) {
   .hud-grid,
   .stage-layout {
     grid-template-columns: 1fr;
+  }
+
+  .stage-bookmarks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .page-wrap {
