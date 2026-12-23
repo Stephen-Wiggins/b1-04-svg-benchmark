@@ -387,7 +387,15 @@ async function run() {
         svgAst.dataReducedMotion === String(exp.reducedMotion) &&
         svgAst.peptideCount === exp.peptideCount &&
         svgAst.hasErf1Marker === isTerm &&
-        (!isTerm || (svgAst.erf1MarkerText.includes("eRF1") && svgAst.topPillText.includes("UGA → eRF1") && specJson.activeCodon?.aa === "eRF1")) &&
+        (!isTerm
+          ? specJson.activeCodon?.kind === "amino_acid" &&
+            typeof specJson.activeCodon?.aa === "string" &&
+            specJson.activeCodon?.releaseFactor === null
+          : svgAst.erf1MarkerText.includes("eRF1") &&
+            svgAst.topPillText.includes("UGA → eRF1") &&
+            specJson.activeCodon?.kind === "stop_codon" &&
+            specJson.activeCodon?.aa === null &&
+            specJson.activeCodon?.releaseFactor === "eRF1") &&
         svgAst.ribTransform === uiRibTransform &&
         svgAst.ribX === specJson.ribosomeX &&
         Math.abs(specJson.ribosomeX - exp.ribosomeX) <= 0.2 &&

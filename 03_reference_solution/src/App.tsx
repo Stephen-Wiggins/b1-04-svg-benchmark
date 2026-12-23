@@ -34,19 +34,29 @@ const HOTSPOT_INFO: Record<HotspotId, { title: string; titleEn: string; role: st
   },
 };
 
-const CODING_CODONS = [
-  { code: "AUG", aa: "Met", color: "#8B5CF6" },
-  { code: "GCU", aa: "Ala", color: "#6366F1" },
-  { code: "UAC", aa: "Tyr", color: "#EC4899" },
-  { code: "CGC", aa: "Arg", color: "#7C3AED" },
-  { code: "AAC", aa: "Asn", color: "#0EA5E9" },
-  { code: "UGG", aa: "Trp", color: "#14B8A6" },
-  { code: "GAA", aa: "Glu", color: "#A855F7" },
-  { code: "CAG", aa: "Gln", color: "#3B82F6" },
+type TrackCodon =
+  | { code: string; kind: "amino_acid"; aa: string; releaseFactor: null; color: string }
+  | { code: "UGA"; kind: "stop_codon"; aa: null; releaseFactor: "eRF1"; color: string };
+
+const CODING_CODONS: Extract<TrackCodon, { kind: "amino_acid" }>[] = [
+  { code: "AUG", kind: "amino_acid", aa: "Met", releaseFactor: null, color: "#8B5CF6" },
+  { code: "GCU", kind: "amino_acid", aa: "Ala", releaseFactor: null, color: "#6366F1" },
+  { code: "UAC", kind: "amino_acid", aa: "Tyr", releaseFactor: null, color: "#EC4899" },
+  { code: "CGC", kind: "amino_acid", aa: "Arg", releaseFactor: null, color: "#7C3AED" },
+  { code: "AAC", kind: "amino_acid", aa: "Asn", releaseFactor: null, color: "#0EA5E9" },
+  { code: "UGG", kind: "amino_acid", aa: "Trp", releaseFactor: null, color: "#14B8A6" },
+  { code: "GAA", kind: "amino_acid", aa: "Glu", releaseFactor: null, color: "#A855F7" },
+  { code: "CAG", kind: "amino_acid", aa: "Gln", releaseFactor: null, color: "#3B82F6" },
 ];
 
-const STOP_CODON = { code: "UGA", aa: "eRF1", color: "#F59E0B" };
-const MRNA_TRACK = [...CODING_CODONS, STOP_CODON];
+const STOP_CODON: Extract<TrackCodon, { kind: "stop_codon" }> = {
+  code: "UGA",
+  kind: "stop_codon",
+  aa: null,
+  releaseFactor: "eRF1",
+  color: "#F59E0B",
+};
+const MRNA_TRACK: TrackCodon[] = [...CODING_CODONS, STOP_CODON];
 
 const STAGE_SUMMARIES: Record<string, { zh: string; sites: { e: string; p: string; a: string } }> = {
   Initiation: {
@@ -313,8 +323,8 @@ export function App() {
                 <rect x="608" y="16" width="268" height="30" rx="15" fill="#0F1E36" stroke="#1E3A5F" strokeWidth="1" />
                 <circle cx="626" cy="31" r="5" fill={activeCodon.color} />
                 <text x="640" y="36" fill="#E2E8F0" fontFamily="monospace" fontSize="12.5" fontWeight="700">
-                  {isTermination
-                    ? "SIGNAL UGA → eRF1 STOP"
+                  {activeCodon.kind === "stop_codon"
+                    ? `SIGNAL ${activeCodon.code} → ${activeCodon.releaseFactor} STOP`
                     : `CODON ${activeCodon.code} → ${activeCodon.aa.toUpperCase()}`}
                 </text>
               </g>
@@ -737,7 +747,9 @@ export function App() {
             <div className="card" data-testid="stage-readout-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                 <h3 style={{ margin: 0, fontSize: 15 }}>当前阶段与三联体解码</h3>
-                <span className="codon-pill active tabular-nums">{activeCodon.code} · {activeCodon.aa}</span>
+                <span className="codon-pill active tabular-nums">
+                  {activeCodon.code} · {activeCodon.aa ?? activeCodon.releaseFactor}
+                </span>
               </div>
               <p style={{ margin: "0 0 10px", fontSize: 12.5, color: "#334155" }}>{stageMeta.zh}</p>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
