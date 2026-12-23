@@ -105,7 +105,21 @@ async function run() {
     await page.getByTestId("spotlight-toggle-btn").click();
     const focusCalloutInit = await page.locator("[data-svg-focus-callout]").textContent();
 
-    const contrastStats = await page.evaluate(() => {
+    await page.evaluate(() => {
+      document.querySelectorAll("#main-luminabox-svg text").forEach((t) => {
+        t.setAttribute("data-prev-vis", t.style.visibility || "");
+        t.style.visibility = "hidden";
+      });
+    });
+    const stageBgB64 = (await page.locator("#main-luminabox-svg").screenshot()).toString("base64");
+    await page.evaluate(() => {
+      document.querySelectorAll("#main-luminabox-svg text").forEach((t) => {
+        t.style.visibility = t.getAttribute("data-prev-vis") || "";
+        t.removeAttribute("data-prev-vis");
+      });
+    });
+
+    const contrastStats = await page.evaluate(async (bgB64) => {
       const parseRgb = (str) => (str.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number);
       const lum = ([r, g, b]) => {
         const s = [r, g, b].map((c) => {
@@ -114,11 +128,12 @@ async function run() {
         });
         return 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
       };
-      const ratio = (fg, bg) => {
-        const l1 = lum(parseRgb(fg));
-        const l2 = lum(parseRgb(bg));
+      const ratioRgb = (rgb1, rgb2) => {
+        const l1 = lum(rgb1);
+        const l2 = lum(rgb2);
         return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
       };
+      const ratio = (fg, bg) => ratioRgb(parseRgb(fg), parseRgb(bg));
       const compositeBg = (fgRgba, baseRgb) => {
         const nums = fgRgba.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 1];
         const a = nums.length >= 4 ? nums[3] : 1;
@@ -128,6 +143,40 @@ async function run() {
           Math.round(nums[2] * a + baseRgb[2] * (1 - a)),
         ];
       };
+
+      const img = new Image();
+      img.src = `data:image/png;base64,${bgB64}`;
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+
+      const svgEl = document.getElementById("main-luminabox-svg");
+      const svgRect = svgEl.getBoundingClientRect();
+      const scaleX = img.width / svgRect.width;
+      const scaleY = img.height / svgRect.height;
+      const worstContrastForText = (el) => {
+        if (!el) return 0;
+        const r = el.getBoundingClientRect();
+        const fgRgb = parseRgb(getComputedStyle(el).fill || "rgb(243,236,224)");
+        const x0 = Math.max(0, Math.floor((r.left - svgRect.left) * scaleX));
+        const y0 = Math.max(0, Math.floor((r.top - svgRect.top) * scaleY));
+        const w = Math.max(1, Math.min(img.width - x0, Math.ceil(r.width * scaleX)));
+        const h = Math.max(1, Math.min(img.height - y0, Math.ceil(r.height * scaleY)));
+        const data = ctx.getImageData(x0, y0, w, h).data;
+        let worst = 21;
+        for (let i = 0; i < data.length; i += 4) {
+          const c = ratioRgb(fgRgb, [data[i], data[i + 1], data[i + 2]]);
+          if (c < worst) worst = c;
+        }
+        return worst;
+      };
+
       const hdr = getComputedStyle(document.querySelector("header.header-bar"));
       const body = getComputedStyle(document.body);
       const inspCard = document.querySelector('[data-testid="hotspot-inspector"]');
@@ -135,14 +184,15 @@ async function run() {
       const inspBg = inspCard ? compositeBg(getComputedStyle(inspCard).backgroundColor, [250, 247, 241]) : [250, 247, 241];
       const inspRoleContrast = inspP ? ratio(getComputedStyle(inspP).color, `rgb(${inspBg.join(",")})`) : 0;
       const stageStory = document.querySelector("#main-luminabox-svg text");
-      const stageTextContrast = stageStory ? ratio(getComputedStyle(stageStory).fill || "rgb(243,236,224)", "rgb(26,20,16)") : 0;
+      const stageCallout = document.querySelector('#main-luminabox-svg [data-svg-focus-callout]');
+      const stageTextContrast = Math.min(worstContrastForText(stageStory), worstContrastForText(stageCallout));
       return {
         hdrContrast: ratio(hdr.color, hdr.backgroundColor),
         bodyContrast: ratio(body.color, body.backgroundColor),
         inspRoleContrast,
         stageTextContrast,
       };
-    });
+    }, stageBgB64);
 
     const inspBorderInit = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
     const hasMiniSvg = (await page.getByTestId("inspector-mini-svg").count()) === 1;
