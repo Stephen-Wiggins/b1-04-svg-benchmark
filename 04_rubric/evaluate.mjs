@@ -145,7 +145,8 @@ async function run() {
     // Play / Pause / Reset / Speed with deterministic Playwright clock calibration (F-01, F-02, F-03)
     const clockCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const clockPage = await clockCtx.newPage();
-    await clockPage.clock.install();
+    await clockPage.clock.install({ time: 1000000 });
+    await clockPage.clock.pauseAt(1000000);
     await clockPage.goto(baseUrl, { waitUntil: "networkidle" });
     await clockPage.getByTestId("play-pause-btn").click();
     await clockPage.clock.runFor(600);
@@ -163,7 +164,8 @@ async function run() {
     // Verify exact sub-millisecond wrap-around (7.99 + 0.04 -> 0.03), continuous multi-lap, and pause retention
     const wrapCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const wrapPage = await wrapCtx.newPage();
-    await wrapPage.clock.install();
+    await wrapPage.clock.install({ time: 1000000 });
+    await wrapPage.clock.pauseAt(1000000);
     await wrapPage.goto(baseUrl, { waitUntil: "networkidle" });
     await wrapPage.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
@@ -173,12 +175,11 @@ async function run() {
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.runFor(80);
-    await wrapPage.clock.fastForward(10);
+    await wrapPage.clock.fastForward(90);
     const beforeWrapSvgSec = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec");
     await wrapPage.clock.fastForward(40);
     const afterWrapSvgSec = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec");
-    await wrapPage.clock.runFor(170);
+    await wrapPage.clock.fastForward(170);
     const timeWrapTxt = await wrapPage.getByTestId("hud-time").textContent();
     // Advance 1 full lap (8.0s) + 0.4s -> should land near 0.6s, then +8.3s -> lap 2 near 0.9s
     await wrapPage.clock.runFor(8400);
@@ -219,7 +220,7 @@ async function run() {
     const multiLapOk = Math.abs(tLap1 - 0.6) <= 0.25 && Math.abs(tLap2 - 0.9) <= 0.25;
     const speed2LapOk = Math.abs(t2xWrap - 0.5) <= 0.15 && Math.abs(t2xMulti - 1.5) <= 0.35;
     const pauseHoldOk = timeAtPause === timeAfterPauseWait;
-    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk, `1x600ms=${time1x}, exact7.99+0.04=${afterWrapSvgSec}, wrap0.2=${timeWrapTxt}, pauseHold=${timeAtPause}->${timeAfterPauseWait}`);
+    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk, `1x600ms=${time1x}, before=${beforeWrapSvgSec}->after=${afterWrapSvgSec}(exact=${exactWrapOk}), wrap=${timeWrapTxt}(ok=${wrapOk}), laps=${timeLap1Txt}->${timeLap2Txt}(ok=${multiLapOk}), pause=${timeAtPause}->${timeAfterPauseWait}(ok=${pauseHoldOk})`);
     record("F-02", timeAfterReset === "0.0s / 8.0s", `afterReset=${timeAfterReset}`);
     record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15 && speed2LapOk, `speed2Active=${speed2Active}, 2x600ms=${time2x}, 2xWrap=${time2xWrapTxt}, 2xMulti=${time2xMultiLapTxt}`);
 
