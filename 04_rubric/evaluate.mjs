@@ -88,7 +88,7 @@ async function run() {
       innerW: window.innerWidth,
       headerBg: getComputedStyle(document.querySelector("header.header-bar")).backgroundColor,
     }));
-    record("V-01", deskMetrics.headerBg.includes("8, 18, 33"), `headerBg=${deskMetrics.headerBg}`);
+    record("V-01", deskMetrics.headerBg.includes("250, 247, 241"), `headerBg=${deskMetrics.headerBg}`);
     record("V-10", deskMetrics.scrollW <= deskMetrics.innerW, `scrollW=${deskMetrics.scrollW}/${deskMetrics.innerW}`);
 
     // Initial 4.0s CombPluck state (Q-02, V-02, V-03, V-04, V-05, V-08, V-09, V-12)
@@ -100,6 +100,9 @@ async function run() {
     const hasHotspotPulse = (await page.locator("#main-luminabox-svg .hotspot-pulse").count()) >= 1;
     const combTineCount = await page.locator("[data-comb-tine]").count();
     const dimCountInit = await page.locator("#main-luminabox-svg [data-hotspot].spotlight-dim").count();
+    await page.getByTestId("spotlight-toggle-btn").click();
+    const dimCountSpotlight = await page.locator("#main-luminabox-svg [data-hotspot].spotlight-dim").count();
+    await page.getByTestId("spotlight-toggle-btn").click();
     const focusCalloutInit = await page.locator("[data-svg-focus-callout]").textContent();
 
     const contrastStats = await page.evaluate(() => {
@@ -129,10 +132,10 @@ async function run() {
       const body = getComputedStyle(document.body);
       const inspCard = document.querySelector('[data-testid="hotspot-inspector"]');
       const inspP = inspCard?.querySelector("p");
-      const inspBg = inspCard ? compositeBg(getComputedStyle(inspCard).backgroundColor, [4, 7, 14]) : [12, 18, 28];
+      const inspBg = inspCard ? compositeBg(getComputedStyle(inspCard).backgroundColor, [250, 247, 241]) : [250, 247, 241];
       const inspRoleContrast = inspP ? ratio(getComputedStyle(inspP).color, `rgb(${inspBg.join(",")})`) : 0;
       const stageStory = document.querySelector("#main-luminabox-svg text");
-      const stageTextContrast = stageStory ? ratio(getComputedStyle(stageStory).fill || "rgb(248,250,252)", "rgb(8,17,30)") : 0;
+      const stageTextContrast = stageStory ? ratio(getComputedStyle(stageStory).fill || "rgb(243,236,224)", "rgb(26,20,16)") : 0;
       return {
         hdrContrast: ratio(hdr.color, hdr.backgroundColor),
         bodyContrast: ratio(body.color, body.backgroundColor),
@@ -143,7 +146,7 @@ async function run() {
 
     const inspBorderInit = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
     const hasMiniSvg = (await page.getByTestId("inspector-mini-svg").count()) === 1;
-    const liveChipsInit = await page.locator('[data-testid="inspector-live-metrics"] > span').count();
+    const liveChipsInit = await page.locator('[data-testid="inspector-live-metrics"] > div').count();
 
     const noSvgOverlap = await page.evaluate(() => {
       const svg = document.getElementById("main-luminabox-svg");
@@ -164,15 +167,15 @@ async function run() {
           !hits(bay1, bay2) &&
           !hits(bay2, bay3) &&
           !hits(focus, crane) &&
-          crane.top > 42,
+          crane.top > 38,
       );
     });
 
     record("V-02", Boolean(hudTime && hudLayers && hudWing), `${hudTime}/${hudWing}/${hudLayers}`);
     record("V-03", (await page.locator("#main-luminabox-svg").count()) === 1 && noSvgOverlap, `svgPresent=true, noLabelOverlap=${noSvgOverlap}`);
     record("V-04", combTineCount === 12, `combTines=${combTineCount}`);
-    record("V-05", hasHotspotPulse && dimCountInit === 3 && Boolean(focusCalloutInit?.includes("音筒钢梳")), `pulse=${hasHotspotPulse}, dim=${dimCountInit}, callout=${focusCalloutInit}`);
-    record("V-08", inspBorderInit.includes("217, 119, 6") && hasMiniSvg && liveChipsInit === 3, `border=${inspBorderInit}, miniSvg=${hasMiniSvg}, chips=${liveChipsInit}`);
+    record("V-05", hasHotspotPulse && dimCountInit === 0 && dimCountSpotlight === 3 && Boolean(focusCalloutInit?.includes("音筒钢梳")), `pulse=${hasHotspotPulse}, calmInit=${dimCountInit}, spotlightDim=${dimCountSpotlight}, callout=${focusCalloutInit}`);
+    record("V-08", inspBorderInit.includes("154, 91, 37") && hasMiniSvg && liveChipsInit === 3, `border=${inspBorderInit}, miniSvg=${hasMiniSvg}, specRows=${liveChipsInit}`);
     record("V-09", (await page.locator("[data-stage-bookmark]").count()) === 5, "5 stage bookmarks present");
     record(
       "V-12",
@@ -182,7 +185,7 @@ async function run() {
         contrastStats.stageTextContrast >= 4.5,
       `hdr=${contrastStats.hdrContrast}:1, body=${contrastStats.bodyContrast}:1, insp=${contrastStats.inspRoleContrast}:1, stage=${contrastStats.stageTextContrast}:1`,
     );
-    record("Q-02", hudStage === "CombPluck" && hudNotes === "7 / 16" && hudLayers === "3 / 3", `${hudStage}/${hudNotes}/${hudLayers}`);
+    record("Q-02", hudStage === "CombPluck" && hudNotes === "7 / 16" && hudLayers === "0 / 3", `${hudStage}/${hudNotes}/${hudLayers}`);
     await page.screenshot({ path: path.join(ssDir, "01_svg_stage_4s.png"), fullPage: false });
 
     // Deterministic Clock: F-01 exact wrap (7.99 + 0.04 -> 0.03), F-02 reset, F-03 2x speed, plus live-play switch check (#1157)
@@ -507,25 +510,30 @@ async function run() {
     record("F-04", maxTimeAttr === "8.00", `maxTime=${maxTimeAttr}`);
     record("F-13", windNotes === "0 / 16" && maxNotes === "16 / 16" && tineDeflectingAt315, `wind=${windNotes}, max=${maxNotes}, tine4BentAt3.15=${tineDeflectingAt315}`);
     record("Q-05", maxNotes === "16 / 16" && maxTimeAttr === "8.00", `notes=${maxNotes}, time=${maxTimeAttr}`);
-    record("F-06", escStage === "WindUp" && gearsStage === "GearCascade" && mbStage === "CombPluck" && craneStage === "HarmonicBloom" && liveHotspotOk && escBorder.includes("194, 65, 12"), `esc=${escStage}, gears=${gearsStage}, mb=${mbStage}, crane=${craneStage}, liveHotspot=${hsPreSec}->${hsAt0}->${hsAt500}`);
+    record("F-06", escStage === "WindUp" && gearsStage === "GearCascade" && mbStage === "CombPluck" && craneStage === "HarmonicBloom" && liveHotspotOk && escBorder.includes("168, 68, 31"), `esc=${escStage}, gears=${gearsStage}, mb=${mbStage}, crane=${craneStage}, liveHotspot=${hsPreSec}->${hsAt0}->${hsAt500}`);
     record("F-07", Boolean(calloutMb?.includes("音筒钢梳")) && (await page.getByTestId("hotspot-stage-sync-btn").count()) === 1, `callout=${calloutMb}`);
 
-    // Layer toggles (F-08, F-09, F-10, V-07, Q-06)
+    // Layer toggles (F-08, F-09, F-10, V-07, Q-06): Overlays start clean OFF (0/3), toggle ON (3/3), toggle OFF (0/3)
+    const layersInitZero = (await page.getByTestId("hud-layers").textContent()) === "0 / 3";
     await page.locator('[data-layer-toggle="acoustic"]').click();
+    const acOn = (await page.locator('[data-svg-layer="acoustic"]').count()) === 1;
+    await page.locator('[data-layer-toggle="torque"]').click();
+    const tqOn = (await page.locator('[data-svg-layer="torque"]').count()) === 1;
+    await page.locator('[data-layer-toggle="ruler"]').click();
+    const ruOn = (await page.locator('[data-svg-layer="ruler"]').count()) === 1;
+    const layersAllThree = await page.getByTestId("hud-layers").textContent();
+    await page.locator('[data-layer-toggle="acoustic"]').click();
+    await page.locator('[data-layer-toggle="torque"]').click();
+    await page.locator('[data-layer-toggle="ruler"]').click();
     const acOff = (await page.locator('[data-svg-layer="acoustic"]').count()) === 0;
-    await page.locator('[data-layer-toggle="torque"]').click();
     const tqOff = (await page.locator('[data-svg-layer="torque"]').count()) === 0;
-    await page.locator('[data-layer-toggle="ruler"]').click();
     const ruOff = (await page.locator('[data-svg-layer="ruler"]').count()) === 0;
-    const layersZero = await page.getByTestId("hud-layers").textContent();
-    record("F-08", acOff, `acousticOff=${acOff}`);
-    record("F-09", tqOff, `torqueOff=${tqOff}`);
-    record("F-10", ruOff, `rulerOff=${ruOff}`);
-    record("V-07", acOff && tqOff && ruOff, "All 3 SVG <g> layers toggle cleanly");
-    record("Q-06", layersZero === "0 / 3", `layers=${layersZero}`);
-    await page.locator('[data-layer-toggle="acoustic"]').click();
-    await page.locator('[data-layer-toggle="torque"]').click();
-    await page.locator('[data-layer-toggle="ruler"]').click();
+    const layersBackZero = await page.getByTestId("hud-layers").textContent();
+    record("F-08", acOn && acOff, `acousticOn=${acOn}, off=${acOff}`);
+    record("F-09", tqOn && tqOff, `torqueOn=${tqOn}, off=${tqOff}`);
+    record("F-10", ruOn && ruOff, `rulerOn=${ruOn}, off=${ruOff}`);
+    record("V-07", acOn && tqOn && ruOn && acOff && tqOff && ruOff, "All 3 SVG <g> layers toggle cleanly");
+    record("Q-06", layersInitZero && layersAllThree === "3 / 3" && layersBackZero === "0 / 3", `layers=${layersInitZero}->${layersAllThree}->${layersBackZero}`);
 
     // Real SVG XML & JSON exports across 1.36s, 3.15s, 8.00s (F-11, Q-07, V-06, F-12)
     async function captureAndVerifyExportPair(targetPage, exp) {
@@ -584,7 +592,7 @@ async function run() {
       timeStr: "1.36",
       stage: "WindUp",
       notesCount: 0,
-      layers: { acoustic: true, torque: true, ruler: true },
+      layers: { acoustic: false, torque: false, ruler: false },
       reducedMotion: false,
     });
 
@@ -604,13 +612,13 @@ async function run() {
         timeStr: "3.15",
         stage: "CombPluck",
         notesCount: 5,
-        layers: { acoustic: true, torque: true, ruler: true },
+        layers: { acoustic: false, torque: false, ruler: false },
         reducedMotion: false,
       });
     })();
     await wrapCtx.close();
 
-    // 3) 8.00s + Reduced Motion + acoustic OFF + Lock Frame + focus crane for screenshot 03
+    // 3) 8.00s + Reduced Motion + torque/ruler ON + Lock Frame + focus crane for screenshot 03
     await page.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
@@ -629,7 +637,8 @@ async function run() {
       `disabled=${playDisabled}, audioDefaultOn=${audioDefaultOn}, bloomSyncOk=${bloomSyncOk}, zeroJumpClean=${zeroJumpClean}, chimesOnUnmute=${chimesOnUnmute}`,
     );
 
-    await page.locator('[data-layer-toggle="acoustic"]').click();
+    await page.locator('[data-layer-toggle="torque"]').click();
+    await page.locator('[data-layer-toggle="ruler"]').click();
     const exp800 = await captureAndVerifyExportPair(page, {
       timeStr: "8.00",
       stage: "Cadence",
@@ -637,7 +646,8 @@ async function run() {
       layers: { acoustic: false, torque: true, ruler: true },
       reducedMotion: true,
     });
-    await page.locator('[data-layer-toggle="acoustic"]').click();
+    await page.locator('[data-layer-toggle="torque"]').click();
+    await page.locator('[data-layer-toggle="ruler"]').click();
     await page.getByTestId("hotspot-stage-sync-btn").click();
     await page.locator('[data-hotspot-btn="crane"]').click();
     await page.screenshot({ path: path.join(ssDir, "03_crane_locked_8s.png"), fullPage: false });
@@ -654,7 +664,7 @@ async function run() {
     mobPage.on("pageerror", (err) => pageErrors.push(String(err)));
     await mobPage.goto(baseUrl, { waitUntil: "networkidle" });
     await mobPage.screenshot({ path: path.join(ssDir, "04_mobile_390.png"), fullPage: false });
-    await mobPage.locator('[data-hotspot-btn="gears"]').scrollIntoViewIfNeeded();
+    await mobPage.evaluate(() => window.scrollTo(0, 280));
     await mobPage.locator('[data-hotspot-btn="gears"]').click();
     const mobMetrics = await mobPage.evaluate(() => {
       const svgBox = document.querySelector(".svg-stage-card")?.getBoundingClientRect();

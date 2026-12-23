@@ -235,46 +235,46 @@ function playMusicBoxChime(
 function HotspotMiniDiagram({ hotspot, gearAngle, wingDeg }: { hotspot: HotspotId; gearAngle: number; wingDeg: number }) {
   if (hotspot === "escapement") {
     return (
-      <svg data-testid="inspector-mini-svg" width="54" height="54" viewBox="0 0 60 60" aria-hidden="true">
-        <rect width="60" height="60" rx="10" fill="#2C1810" />
-        <circle cx="30" cy="30" r="20" fill="#1E0E07" stroke="#EA580C" strokeWidth="2.5" />
-        <path d={buildSpiralPath(30, 30, 4, 15, 2.8, gearAngle * 0.03)} fill="none" stroke="#FDBA74" strokeWidth="2.2" strokeLinecap="round" />
-        <circle cx="30" cy="30" r="3.6" fill="#E11D48" stroke="#FDE68A" strokeWidth="1" />
+      <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
+        <rect width="60" height="60" rx="4" fill="#231914" stroke="#B89867" strokeWidth="1" />
+        <circle cx="30" cy="30" r="19" fill="#17110D" stroke="#A8441F" strokeWidth="2" />
+        <path d={buildSpiralPath(30, 30, 4, 15, 2.8, gearAngle * 0.03)} fill="none" stroke="#DFB982" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="30" cy="30" r="3.4" fill="#BE123C" stroke="#F3E2BA" strokeWidth="0.9" />
       </svg>
     );
   }
   if (hotspot === "gears") {
     return (
-      <svg data-testid="inspector-mini-svg" width="54" height="54" viewBox="0 0 60 60" aria-hidden="true">
-        <rect width="60" height="60" rx="10" fill="#0F172A" />
+      <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
+        <rect width="60" height="60" rx="4" fill="#231914" stroke="#B89867" strokeWidth="1" />
         <g transform={`translate(22, 34) rotate(${gearAngle})`}>
-          <path d={buildGearPath(16, 12.5, 5, 14, 4)} fill="#F59E0B" fillRule="evenodd" stroke="#FEF3C7" strokeWidth="0.8" />
+          <path d={buildGearPath(16, 12.5, 5, 14, 4)} fill="#C89B54" fillRule="evenodd" stroke="#F3E2BA" strokeWidth="0.7" />
         </g>
         <g transform={`translate(43, 21) rotate(${-gearAngle * 1.75 + 14})`}>
-          <path d={buildGearPath(11, 8, 3, 8, 3)} fill="#38BDF8" fillRule="evenodd" stroke="#E0F2FE" strokeWidth="0.8" />
+          <path d={buildGearPath(11, 8, 3, 8, 3)} fill="#B8C0CC" fillRule="evenodd" stroke="#E2E8F0" strokeWidth="0.7" />
         </g>
       </svg>
     );
   }
   if (hotspot === "musicbox") {
     return (
-      <svg data-testid="inspector-mini-svg" width="54" height="54" viewBox="0 0 60 60" aria-hidden="true">
-        <rect width="60" height="60" rx="10" fill="#1E1B18" />
-        <rect x="8" y="10" width="44" height="16" rx="5" fill="#D97706" stroke="#FDE68A" strokeWidth="1.4" />
+      <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
+        <rect width="60" height="60" rx="4" fill="#231914" stroke="#B89867" strokeWidth="1" />
+        <rect x="8" y="10" width="44" height="16" rx="4" fill="#B47B2C" stroke="#F3E2BA" strokeWidth="1.2" />
         {[14, 21, 28, 35, 42, 47].map((x, idx) => (
-          <line key={x} x1={x} y1={27} x2={idx === 2 ? x + 2.5 : x} y2={50 - idx * 2} stroke={idx === 2 ? "#FDE047" : "#CBD5E1"} strokeWidth="2.4" strokeLinecap="round" />
+          <line key={x} x1={x} y1={27} x2={idx === 2 ? x + 2.5 : x} y2={50 - idx * 2} stroke={idx === 2 ? "#F3E2BA" : "#CBD5E1"} strokeWidth="2.2" strokeLinecap="round" />
         ))}
       </svg>
     );
   }
   return (
-    <svg data-testid="inspector-mini-svg" width="54" height="54" viewBox="0 0 60 60" aria-hidden="true">
-      <rect width="60" height="60" rx="10" fill="#082F2E" />
+    <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
+      <rect width="60" height="60" rx="4" fill="#231914" stroke="#B89867" strokeWidth="1" />
       <g transform={`translate(30, 36) rotate(${-wingDeg * 0.45})`}>
-        <polygon points="-20,-6 -4,-20 2,-2 -12,4" fill="#FFFBEB" stroke="#F59E0B" strokeWidth="1.2" />
+        <polygon points="-20,-6 -4,-20 2,-2 -12,4" fill="#FAF6EE" stroke="#C89B54" strokeWidth="1.2" />
       </g>
-      <polygon points="12,38 30,28 44,36 28,44" fill="#FDE68A" stroke="#D97706" strokeWidth="1.3" />
-      <polygon points="36,31 48,14 53,18 42,35" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="1.2" />
+      <polygon points="12,38 30,28 44,36 28,44" fill="#EFE0BE" stroke="#9A5B25" strokeWidth="1.2" />
+      <polygon points="36,31 48,14 53,18 42,35" fill="#FAF6EE" stroke="#C89B54" strokeWidth="1.1" />
     </svg>
   );
 }
@@ -285,10 +285,10 @@ export function App() {
   const [speed, setSpeed] = useState<number>(1);
   const [selectedHotspot, setSelectedHotspot] = useState<HotspotId>("musicbox");
   const [syncHotspotStage, setSyncHotspotStage] = useState<boolean>(true);
-  const [spotlightMode, setSpotlightMode] = useState<boolean>(true);
-  const [showAcoustic, setShowAcoustic] = useState<boolean>(true);
-  const [showTorque, setShowTorque] = useState<boolean>(true);
-  const [showRuler, setShowRuler] = useState<boolean>(true);
+  const [spotlightMode, setSpotlightMode] = useState<boolean>(false);
+  const [showAcoustic, setShowAcoustic] = useState<boolean>(false);
+  const [showTorque, setShowTorque] = useState<boolean>(false);
+  const [showRuler, setShowRuler] = useState<boolean>(false);
   const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
   const [jumpEpoch, setJumpEpoch] = useState<number>(0);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
@@ -574,21 +574,37 @@ export function App() {
 
   const focusCalloutLabel =
     selectedHotspot === "escapement"
-      ? `FOCUS: 发条擒纵 · ${mainspringTurns.toFixed(1)}圈 · 摆轮${balanceOscillationDeg.toFixed(0)}°`
+      ? `焦距：发条擒纵 · ${mainspringTurns.toFixed(1)} 圈 · 摆角 ${balanceOscillationDeg.toFixed(0)}°`
       : selectedHotspot === "gears"
-        ? `FOCUS: 咬合轮系 · 48T:${gear48Angle.toFixed(0)}° · 16T:${gear16Angle.toFixed(0)}°`
+        ? `焦距：咬合轮系 · 48T:${gear48Angle.toFixed(0)}° · 16T:${gear16Angle.toFixed(0)}°`
         : selectedHotspot === "musicbox"
-          ? `FOCUS: 音筒钢梳 · ♪${latestNote.note} (${Math.round(latestNote.freqHz)}Hz)`
-          : `FOCUS: 机械纸鹤 · 抬升+${pedestalLift.toFixed(0)}px · 翼角${craneWingDeg.toFixed(0)}°`;
+          ? `焦距：音筒钢梳 · ♪${latestNote.note} (${Math.round(latestNote.freqHz)}Hz)`
+          : `焦距：机械纸鹤 · 抬升 +${pedestalLift.toFixed(0)}px · 翼角 ${craneWingDeg.toFixed(0)}°`;
 
-  const inspectorMetrics: string[] =
+  const inspectorMetrics: { label: string; value: string }[] =
     selectedHotspot === "escapement"
-      ? [`发条缠绕: ${mainspringTurns.toFixed(2)} 圈`, `摆轮摆角: ${balanceOscillationDeg.toFixed(1)}°`, `棘爪状态: ${currentStage.id === "WindUp" ? "棘齿蓄力中" : "稳压释放"}`]
+      ? [
+          { label: "发条缠绕", value: `${mainspringTurns.toFixed(2)} 圈` },
+          { label: "摆轮摆角", value: `${balanceOscillationDeg.toFixed(1)}°` },
+          { label: "棘爪状态", value: currentStage.id === "WindUp" ? "棘齿蓄力中" : "稳压释放" },
+        ]
       : selectedHotspot === "gears"
-        ? [`48T 主动角: ${gear48Angle.toFixed(1)}°`, `16T 从动角: ${gear16Angle.toFixed(1)}°`, `齿比传速: 3 : 1 反向`]
+        ? [
+            { label: "48T 主动轮", value: `${gear48Angle.toFixed(1)}°` },
+            { label: "16T 过桥轮", value: `${gear16Angle.toFixed(1)}°` },
+            { label: "传动齿比", value: "3 : 1 反向" },
+          ]
         : selectedHotspot === "musicbox"
-          ? [`当前音符: ♪ ${latestNote.note} (${latestNote.freqHz}Hz)`, `已奏响音符: ${playedNotesCount} / ${NOTES.length}`, `曲段乐思: ${latestNote.motif}`]
-          : [`底座抬升: +${pedestalLift.toFixed(1)} px`, `双翼展角: ${craneWingDeg.toFixed(1)}°`, `乐章阶段: ${currentStage.labelZh}`];
+          ? [
+              { label: "当前音符", value: `♪ ${latestNote.note} (${latestNote.freqHz}Hz)` },
+              { label: "已奏音符", value: `${playedNotesCount} / ${NOTES.length}` },
+              { label: "当前乐思", value: latestNote.motif },
+            ]
+          : [
+              { label: "底座抬升", value: `+${pedestalLift.toFixed(1)} px` },
+              { label: "双翼展角", value: `${craneWingDeg.toFixed(1)}°` },
+              { label: "当前乐章", value: currentStage.labelZh },
+            ];
 
   const gear48Path = useMemo(() => buildGearPath(48, 39, 10, 24, 5), []);
   const gear16Path = useMemo(() => buildGearPath(20, 14.5, 5, 8, 3), []);
@@ -596,46 +612,15 @@ export function App() {
   const escapeWheelPath = useMemo(() => buildEscapeWheelPath(20, 13.5, 15), []);
   const microCraneGearPath = useMemo(() => buildGearPath(10, 7.6, 3, 12, 4), []);
 
-  const darkCardSurface =
-    selectedHotspot === "escapement"
-      ? "linear-gradient(145deg, rgba(67, 20, 7, 0.72), rgba(13, 21, 38, 0.94))"
-      : selectedHotspot === "gears"
-        ? "linear-gradient(145deg, rgba(8, 47, 73, 0.72), rgba(13, 21, 38, 0.94))"
-        : selectedHotspot === "musicbox"
-          ? "linear-gradient(145deg, rgba(69, 26, 3, 0.72), rgba(13, 21, 38, 0.94))"
-          : "linear-gradient(145deg, rgba(17, 94, 89, 0.52), rgba(13, 21, 38, 0.94))";
-
   return (
     <div data-reduced-motion={reducedMotion ? "true" : "false"} style={{ minHeight: "100vh" }}>
       <header className="header-bar">
         <div className="header-inner">
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: "linear-gradient(135deg, rgba(245,158,11,0.28), rgba(15,59,62,0.55))",
-                border: "1px solid rgba(251, 191, 36, 0.45)",
-                display: "grid",
-                placeItems: "center",
-                color: "#FDE68A",
-                fontWeight: 900,
-                fontSize: 16,
-              }}
-            >
-              ✦
-            </div>
-            <div>
-              <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "0.02em", color: "#FEF3C7" }}>
-                Lumina Box · 星曜发条八音盒与机械纸鹤剧场
-              </div>
-              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>
-                2.5D Horological Music-Box Cutaway, Score-Driven Steel Comb &amp; Articulated Brass Origami Crane
-              </div>
-            </div>
+          <div>
+            <h1 className="masthead-title">Lumina Box · 星曜发条八音盒与机械纸鹤剧场</h1>
+            <p className="masthead-sub">交互式立体机芯剖面、乐谱驱动钢梳与折纸机械偶展陈</p>
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div className="header-actions">
             <button
               type="button"
               data-testid="audio-toggle-btn"
@@ -658,78 +643,45 @@ export function App() {
               className={`btn ${reducedMotion ? "active" : ""}`}
               onClick={handleToggleReducedMotion}
             >
-              {reducedMotion ? "减弱动效：已开启" : "减弱动效模式"}
+              {reducedMotion ? "减弱动效：已开" : "减弱动效"}
             </button>
             <button type="button" data-testid="export-spec-btn" className="btn" onClick={handleExportSpecJson}>
-              导出规格 .json
+              导出 .json
             </button>
             <button type="button" data-testid="export-svg-btn" className="btn primary" onClick={handleExportSvg}>
-              导出矢量图纸 .svg
+              导出图纸 .svg
             </button>
           </div>
         </div>
       </header>
 
       <main className="page-wrap">
-        {/* 5 Live Telemetry HUD Cards */}
-        <section className="hud-grid" aria-label="实时机械运行遥测">
-          <div className="card hud-card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>时间刻度 (Timeline)</div>
-            <div data-testid="hud-time" className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: "#38BDF8", marginTop: 3 }}>
-              {timeSec.toFixed(1)}s / {DURATION.toFixed(1)}s
-            </div>
-          </div>
-          <div className="card hud-card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>当前乐章阶段 (Stage)</div>
-            <div data-testid="hud-stage" style={{ fontSize: 19, fontWeight: 800, color: "#2DD4BF", marginTop: 3 }}>
-              {currentStage.id}
-            </div>
-          </div>
-          <div className="card hud-card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>音筒奏响音符 (Notes)</div>
-            <div data-testid="hud-notes" className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: "#FBBF24", marginTop: 3 }}>
-              {playedNotesCount} / {NOTES.length}
-            </div>
-          </div>
-          <div className="card hud-card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>纸鹤展翼角 (Crane Wing)</div>
-            <div data-testid="hud-progress" className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: "#FEF3C7", marginTop: 3 }}>
-              {craneWingDeg.toFixed(0)}°
-            </div>
-          </div>
-          <div className="card hud-card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>透视叠加层 (Layers)</div>
-            <div data-testid="hud-layers" className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: "#FB923C", marginTop: 3 }}>
-              {visibleLayersCount} / 3
-            </div>
-          </div>
-        </section>
-
         <section className="stage-layout">
-          {/* Card 1: True 2.5D Horological Perspective Music-Box SVG Stage */}
-          <div className="card svg-stage-card" style={{ padding: 12 }}>
-            <svg
-              ref={svgRef}
-              id="main-luminabox-svg"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 960 540"
-              data-time-sec={timeSec.toFixed(2)}
-              data-stage={currentStage.id}
-              data-selected-hotspot={selectedHotspot}
-              data-reduced-motion={reducedMotion ? "true" : "false"}
-              style={{ width: "100%", height: "auto", display: "block", borderRadius: 10 }}
-            >
-              <defs>
-                <radialGradient id="studioNightGrad" cx="50%" cy="32%" r="72%">
-                  <stop offset="0%" stopColor="#1B2E4D" />
-                  <stop offset="56%" stopColor="#0C172B" />
-                  <stop offset="100%" stopColor="#050A14" />
-                </radialGradient>
-                <linearGradient id="domeGlassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.26" />
-                  <stop offset="45%" stopColor="#0F172A" stopOpacity="0.05" />
-                  <stop offset="100%" stopColor="#7DD3FC" stopOpacity="0.16" />
-                </linearGradient>
+          <div className="stage-column">
+            {/* Unobstructed 2.5D Museum Vitrine SVG Stage */}
+            <div className="svg-stage-card">
+              <svg
+                ref={svgRef}
+                id="main-luminabox-svg"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 960 540"
+                data-time-sec={timeSec.toFixed(2)}
+                data-stage={currentStage.id}
+                data-selected-hotspot={selectedHotspot}
+                data-reduced-motion={reducedMotion ? "true" : "false"}
+                style={{ width: "100%", height: "auto", display: "block" }}
+              >
+                <defs>
+                  <radialGradient id="studioNightGrad" cx="50%" cy="36%" r="72%">
+                    <stop offset="0%" stopColor="#271E18" />
+                    <stop offset="62%" stopColor="#1A1410" />
+                    <stop offset="100%" stopColor="#120D0B" />
+                  </radialGradient>
+                  <linearGradient id="domeGlassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#F5EFE2" stopOpacity="0.14" />
+                    <stop offset="48%" stopColor="#1A1410" stopOpacity="0.03" />
+                    <stop offset="100%" stopColor="#E6D8BF" stopOpacity="0.1" />
+                  </linearGradient>
                 <linearGradient id="walnutDeckGrad" x1="0%" y1="0%" x2="0%" y2="100%">
                   <stop offset="0%" stopColor="#7C4A32" />
                   <stop offset="48%" stopColor="#5C3422" />
@@ -806,90 +758,84 @@ export function App() {
                 </filter>
               </defs>
 
-              {/* Night Sky Studio Canvas & Ambient Table Shadow */}
-              <rect x="0" y="0" width="960" height="540" rx="14" fill="url(#studioNightGrad)" />
-              <ellipse cx="480" cy="520" rx="438" ry="14" fill="#000000" opacity="0.58" />
+              {/* Subtle Museum Vitrine Backdrop & Ground Shadow */}
+              <rect x="0" y="0" width="960" height="540" fill="url(#studioNightGrad)" />
+              <ellipse cx="480" cy="520" rx="438" ry="14" fill="#000000" opacity="0.52" />
 
-              {/* Decorative Starry Vault Backdrop */}
-              <g pointerEvents="none" opacity="0.75">
+              {/* Subtle Warm Ambient Starlight Points */}
+              <g pointerEvents="none" opacity="0.42">
                 {[
-                  [92, 88, 1.8], [156, 148, 1.2], [208, 72, 1.5], [786, 86, 1.7],
-                  [856, 144, 1.3], [818, 224, 1.4], [124, 240, 1.3], [892, 268, 1.6],
+                  [98, 96, 1.4], [182, 76, 1.1], [786, 86, 1.4], [856, 148, 1.1], [126, 224, 1.1],
                 ].map(([sx, sy, sr], idx) => (
-                  <circle key={idx} cx={sx} cy={sy} r={sr} fill="#FEF3C7" opacity={0.45 + ((idx % 3) * 0.2)} />
+                  <circle key={idx} cx={sx} cy={sy} r={sr} fill="#F3E2BA" />
                 ))}
               </g>
 
-              {/* Top Clear Chinese Story Banner & Live Hotspot Callout */}
+              {/* Editorial Gallery Header Caption (Clean Type Directly on Velvet Backdrop) */}
               <g pointerEvents="none">
-                <rect x="18" y="12" width="594" height="28" rx="14" fill="#0F172A" fillOpacity="0.9" stroke="#334155" strokeWidth="1.2" />
-                <text x="32" y="30" fill="#F8FAFC" fontFamily="PingFang SC, Inter, sans-serif" fontSize="11.5" fontWeight="700">
+                <text x="26" y="29" fill="#F3ECE0" fontFamily="PingFang SC, Noto Serif SC, serif" fontSize="12" fontWeight="600">
                   {stageMeta.story}
                 </text>
-
-                <rect x="622" y="12" width="320" height="28" rx="14" fill="#091524" fillOpacity="0.95" stroke={info.color} strokeWidth="1.5" />
-                <circle cx="638" cy="26" r="4.5" fill={info.color} />
+                <line x1="26" y1="38" x2="934" y2="38" stroke="#6E5A44" strokeOpacity="0.45" strokeWidth="0.8" />
                 <text
                   data-svg-focus-callout="true"
-                  x="650"
-                  y="30"
-                  fill="#FEF3C7"
-                  fontFamily="ui-monospace, monospace"
-                  fontSize="10.8"
-                  fontWeight="800"
+                  x="934"
+                  y="29"
+                  textAnchor="end"
+                  fill="#E5C27D"
+                  fontFamily="ui-monospace, PingFang SC, monospace"
+                  fontSize="11"
+                  fontWeight="600"
                 >
                   {focusCalloutLabel}
                 </text>
               </g>
 
-              {/* Cutaway Layer 3 (Optional): Brass Calibration Grids & Gear Pitch Circles */}
+              {/* Cutaway Layer 3 (Optional): Drafting Pitch Circles & Beat Scale */}
               {showRuler && (
                 <g id="layer-ruler" data-svg-layer="ruler" pointerEvents="none">
-                  <circle cx="362" cy="436" r="43.5" fill="none" stroke="#38BDF8" strokeDasharray="4 3" strokeWidth="1.2" opacity="0.62" />
-                  <circle cx="418" cy="419" r="17.2" fill="none" stroke="#38BDF8" strokeDasharray="3 3" strokeWidth="1.2" opacity="0.62" />
-                  <circle cx="466" cy="436" r="31.2" fill="none" stroke="#38BDF8" strokeDasharray="4 3" strokeWidth="1.2" opacity="0.62" />
-                  <line x1="88" y1="531" x2="872" y2="531" stroke="#94A3B8" strokeWidth="1.4" opacity="0.72" />
+                  <circle cx="362" cy="436" r="43.5" fill="none" stroke="#E5C27D" strokeDasharray="4 3" strokeWidth="1.1" opacity="0.65" />
+                  <circle cx="418" cy="419" r="17.2" fill="none" stroke="#E5C27D" strokeDasharray="3 3" strokeWidth="1.1" opacity="0.65" />
+                  <circle cx="466" cy="436" r="31.2" fill="none" stroke="#E5C27D" strokeDasharray="4 3" strokeWidth="1.1" opacity="0.65" />
+                  <line x1="88" y1="531" x2="872" y2="531" stroke="#A6957C" strokeWidth="1.2" opacity="0.72" />
                   {NOTES.map((n) => {
                     const bx = 92 + (n.beatSec / DURATION) * 776;
                     const struck = timeSec >= n.beatSec;
                     return (
-                      <line key={n.id} x1={bx} y1="525" x2={bx} y2="535" stroke={struck ? "#FBBF24" : "#64748B"} strokeWidth={struck ? "2.4" : "1.4"} />
+                      <line key={n.id} x1={bx} y1="525" x2={bx} y2="535" stroke={struck ? "#E5C27D" : "#6E5D49"} strokeWidth={struck ? "2.2" : "1.2"} />
                     );
                   })}
-                  <circle cx={92 + progress * 776} cy="531" r="4.5" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.4" />
-                  <text x="878" y="535" fill="#93C5FD" fontFamily="monospace" fontSize="9.5" fontWeight="700">
+                  <circle cx={92 + progress * 776} cy="531" r="4" fill="#E5C27D" stroke="#FAF6EE" strokeWidth="1.2" />
+                  <text x="878" y="535" fill="#E5C27D" fontFamily="monospace" fontSize="9.5" fontWeight="700">
                     {timeSec.toFixed(2)}s
                   </text>
                 </g>
               )}
 
-              {/* Arched 2.5D Celestial Glass Bell Dome Behind & Around Crane */}
+              {/* Arched Crystal Glass Bell Cloche */}
               <g pointerEvents="none">
                 <circle cx="480" cy="196" r="140" fill="url(#bloomAuraGrad)" />
-                {/* Brass Base Seat Ring of Glass Cloche */}
-                <ellipse cx="480" cy="318" rx="220" ry="18" fill="#0F172A" fillOpacity="0.6" stroke="#D97706" strokeWidth="1.6" />
+                <ellipse cx="480" cy="318" rx="220" ry="18" fill="#120E0B" fillOpacity="0.62" stroke="#B89867" strokeWidth="1.4" />
                 <path
                   d="M 260 318 L 260 186 C 260 66, 700 66, 700 186 L 700 318 A 220 18 0 0 1 260 318 Z"
                   fill="url(#domeGlassGrad)"
-                  stroke="#7DD3FC"
-                  strokeOpacity="0.48"
-                  strokeWidth="2.2"
+                  stroke="#E8DCC6"
+                  strokeOpacity="0.28"
+                  strokeWidth="1.6"
                 />
-                {/* Vertical Glass Frame Ribs & Specular Glass Sheen */}
-                <path d="M 332 325 C 332 165, 395 84, 480 82" fill="none" stroke="#BAE6FD" strokeOpacity="0.18" strokeWidth="1.2" />
-                <path d="M 628 325 C 628 165, 565 84, 480 82" fill="none" stroke="#BAE6FD" strokeOpacity="0.18" strokeWidth="1.2" />
+                <path d="M 332 325 C 332 165, 395 84, 480 82" fill="none" stroke="#F5EFE2" strokeOpacity="0.14" strokeWidth="1" />
+                <path d="M 628 325 C 628 165, 565 84, 480 82" fill="none" stroke="#F5EFE2" strokeOpacity="0.14" strokeWidth="1" />
                 <path
-                  d="M 280 296 L 280 188 C 280 112, 358 90, 422 86"
+                  d="M 282 296 L 282 188 C 282 114, 360 92, 422 87"
                   fill="none"
-                  stroke="#E0F2FE"
-                  strokeOpacity="0.48"
-                  strokeWidth="4.5"
+                  stroke="#FAF5EB"
+                  strokeOpacity="0.34"
+                  strokeWidth="3.5"
                   strokeLinecap="round"
                 />
-                {/* Sculpted Brass Finial Crown */}
                 <ellipse cx="480" cy="76" rx="16" ry="5" fill="url(#brassMetalGrad)" />
-                <circle cx="480" cy="63" r="9.5" fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="1.4" />
-                <circle cx="477" cy="60" r="2.6" fill="#FFFFFF" opacity="0.7" />
+                <circle cx="480" cy="63" r="9.5" fill="url(#brassMetalGrad)" stroke="#F3E2BA" strokeWidth="1.2" />
+                <circle cx="477" cy="60" r="2.5" fill="#FFFFFF" opacity="0.65" />
               </g>
 
               {/* True 2.5D Extruded Walnut Music-Box Cabinet (Top Deck Plane + Cutaway Front Wall + Brass Feet) */}
@@ -907,7 +853,7 @@ export function App() {
                 {/* 3D Elliptical Velvet & Brass Turntable Platform */}
                 <ellipse cx="480" cy="318" rx="146" ry="16" fill="#180D08" opacity="0.55" />
                 <ellipse cx="480" cy="314" rx="142" ry="14" fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="1.2" />
-                <ellipse cx="480" cy="312" rx="126" ry="11" fill="#0F3B3E" stroke="#2DD4BF" strokeWidth="1" />
+                <ellipse cx="480" cy="312" rx="126" ry="11" fill="#1F2E28" stroke="#B89867" strokeWidth="0.9" />
 
                 {/* Front Cutaway Mahogany Cabinet Faceplate */}
                 <rect x="66" y="342" width="828" height="174" rx="10" fill="url(#walnutFrontGrad)" stroke="#D97706" strokeWidth="2.4" />
@@ -947,7 +893,7 @@ export function App() {
                 onClick={() => selectHotspot("escapement")}
               >
                 <rect x="20" y="354" width="278" height="146" fill="transparent" />
-                <text x="122" y="369" fill="#FDBA74" fontFamily="PingFang SC, sans-serif" fontSize="11" fontWeight="700">
+                <text x="122" y="369" fill="#D9C7A3" fontFamily="PingFang SC, serif" fontSize="10.2" fontWeight="600">
                   1. 发条盒与瑞士擒纵机构
                 </text>
 
@@ -1005,10 +951,13 @@ export function App() {
                 <RubyChaton x={256} y={444} r={3.6} />
 
                 {selectedHotspot === "escapement" && (
-                  <>
-                    <rect x="96" y="372" width="194" height="120" rx="10" fill="none" stroke="#FB923C" strokeWidth="2.4" className="hotspot-pulse" />
-                    <path d="M 94 382 L 94 370 L 108 370 M 280 370 L 294 370 L 294 382 M 94 480 L 94 494 L 108 494 M 280 494 L 294 494 L 294 480" fill="none" stroke="#EA580C" strokeWidth="2.2" />
-                  </>
+                  <path
+                    d="M 94 382 L 94 370 L 108 370 M 280 370 L 294 370 L 294 382 M 94 480 L 94 494 L 108 494 M 280 494 L 294 494 L 294 480"
+                    fill="none"
+                    stroke="#E5C27D"
+                    strokeWidth="1.6"
+                    className="hotspot-pulse"
+                  />
                 )}
               </g>
 
@@ -1020,7 +969,7 @@ export function App() {
                 onClick={() => selectHotspot("gears")}
               >
                 <rect x="302" y="354" width="232" height="146" fill="transparent" />
-                <text x="316" y="369" fill="#7DD3FC" fontFamily="PingFang SC, sans-serif" fontSize="11" fontWeight="700">
+                <text x="316" y="369" fill="#D9C7A3" fontFamily="PingFang SC, serif" fontSize="10.2" fontWeight="600">
                   2. 48T:16T:32T 立体咬合轮系
                 </text>
 
@@ -1036,14 +985,17 @@ export function App() {
                 />
 
                 <Gear3D cx={362} cy={436} angle={gear48Angle} path={gear48Path} topFill="url(#brassMetalGrad)" depthFill="#78350F" hubR={7.5} rubyR={4.0} tag="48T" />
-                <Gear3D cx={418} cy={419} angle={gear16Angle} path={gear16Path} topFill="#38BDF8" depthFill="#0369A1" hubR={4.8} rubyR={2.6} tag="16T" />
+                <Gear3D cx={418} cy={419} angle={gear16Angle} path={gear16Path} topFill="url(#steelBevelGrad)" depthFill="#334155" hubR={4.8} rubyR={2.6} tag="16T" />
                 <Gear3D cx={466} cy={436} angle={gear32Angle} path={gear32Path} topFill="url(#brassMetalGrad)" depthFill="#78350F" hubR={6.2} rubyR={3.2} tag="32T" showScrew />
 
                 {selectedHotspot === "gears" && (
-                  <>
-                    <rect x="308" y="372" width="218" height="120" rx="10" fill="none" stroke="#38BDF8" strokeWidth="2.4" className="hotspot-pulse" />
-                    <path d="M 304 382 L 304 370 L 318 370 M 514 370 L 528 370 L 528 382 M 304 480 L 304 494 L 318 494 M 514 494 L 528 494 L 528 480" fill="none" stroke="#0284C7" strokeWidth="2.2" />
-                  </>
+                  <path
+                    d="M 304 382 L 304 370 L 318 370 M 514 370 L 528 370 L 528 382 M 304 480 L 304 494 L 318 494 M 514 494 L 528 494 L 528 480"
+                    fill="none"
+                    stroke="#E5C27D"
+                    strokeWidth="1.6"
+                    className="hotspot-pulse"
+                  />
                 )}
               </g>
 
@@ -1055,7 +1007,7 @@ export function App() {
                 onClick={() => selectHotspot("musicbox")}
               >
                 <rect x="542" y="354" width="324" height="146" fill="transparent" />
-                <text x="556" y="369" fill="#FDE68A" fontFamily="PingFang SC, sans-serif" fontSize="11" fontWeight="700">
+                <text x="556" y="369" fill="#D9C7A3" fontFamily="PingFang SC, serif" fontSize="10.2" fontWeight="600">
                   3. 乐谱滚筒与 12 音悬臂钢梳
                 </text>
 
@@ -1137,28 +1089,31 @@ export function App() {
                   );
                 })}
 
-                {/* Side Note Pitch Readout Badge inside Bay 3 */}
+                {/* Side Note Pitch Readout Plaque inside Bay 3 */}
                 <g transform="translate(734, 378)">
-                  <rect x="0" y="0" width="122" height="110" rx="8" fill="#091524" stroke="#D97706" strokeWidth="1.4" />
-                  <text x="12" y="22" fill="#94A3B8" fontFamily="PingFang SC, sans-serif" fontSize="10.5" fontWeight="700">
-                    实时发声简谱
+                  <rect x="0" y="0" width="122" height="110" rx="4" fill="#17120E" stroke="#8E6C3E" strokeWidth="1.2" />
+                  <text x="12" y="22" fill="#B5A48B" fontFamily="PingFang SC, serif" fontSize="10" fontWeight="600">
+                    实时简谱
                   </text>
-                  <text x="12" y="54" fill="#FDE047" fontFamily="monospace" fontSize="22" fontWeight="800">
+                  <text x="12" y="54" fill="#F3ECE0" fontFamily="monospace" fontSize="22" fontWeight="700">
                     ♪ {latestNote.note}
                   </text>
-                  <text x="12" y="75" fill="#BAE6FD" fontFamily="monospace" fontSize="11" fontWeight="700">
+                  <text x="12" y="75" fill="#D4BE98" fontFamily="monospace" fontSize="10.5" fontWeight="600">
                     {latestNote.freqHz.toFixed(0)} Hz
                   </text>
-                  <text x="12" y="96" fill="#5EEAD4" fontFamily="PingFang SC, sans-serif" fontSize="10.5" fontWeight="700">
+                  <text x="12" y="96" fill="#C89B54" fontFamily="PingFang SC, sans-serif" fontSize="10.5" fontWeight="600">
                     {latestNote.motif} ({playedNotesCount}/{NOTES.length})
                   </text>
                 </g>
 
                 {selectedHotspot === "musicbox" && (
-                  <>
-                    <rect x="548" y="372" width="180" height="122" rx="10" fill="none" stroke="#FBBF24" strokeWidth="2.4" className="hotspot-pulse" />
-                    <path d="M 544 382 L 544 370 L 558 370 M 846 370 L 860 370 L 860 382 M 544 480 L 544 494 L 558 494 M 846 494 L 860 494 L 860 480" fill="none" stroke="#F59E0B" strokeWidth="2.2" />
-                  </>
+                  <path
+                    d="M 544 382 L 544 370 L 558 370 M 846 370 L 860 370 L 860 382 M 544 480 L 544 494 L 558 494 M 846 494 L 860 494 L 860 480"
+                    fill="none"
+                    stroke="#E5C27D"
+                    strokeWidth="1.6"
+                    className="hotspot-pulse"
+                  />
                 )}
               </g>
 
@@ -1193,14 +1148,14 @@ export function App() {
 
                 {/* Sculpted Tail Plume Fan */}
                 <g transform={`translate(-28, 0) rotate(${craneWingDeg * 0.25})`}>
-                  <polygon points="0,0 -44,-22 -52,-46 -18,-18" fill="url(#craneIvoryTopGrad)" stroke="#F59E0B" strokeWidth="1.5" />
-                  <polygon points="0,0 -52,-46 -32,-56 -8,-14" fill="#14B8A6" fillOpacity="0.38" stroke="#5EEAD4" strokeWidth="1.3" />
+                  <polygon points="0,0 -44,-22 -52,-46 -18,-18" fill="url(#craneIvoryTopGrad)" stroke="#C89B54" strokeWidth="1.4" />
+                  <polygon points="0,0 -52,-46 -32,-56 -8,-14" fill="#2F6B5E" fillOpacity="0.45" stroke="#9FC7BC" strokeWidth="1.2" />
                 </g>
 
                 {/* Origami Multi-Faceted Torso + Exposed Spinning Chest Escapement Medallion */}
-                <polygon points="-36,6 0,-18 38,2 8,22 -24,18" fill="url(#craneIvoryTopGrad)" stroke="#D97706" strokeWidth="1.7" />
-                <polygon points="-24,18 8,22 38,2 10,8" fill="#B45309" fillOpacity="0.32" />
-                <circle cx="4" cy="4" r="10.5" fill="#0F3B3E" stroke="#F59E0B" strokeWidth="1.4" />
+                <polygon points="-36,6 0,-18 38,2 8,22 -24,18" fill="url(#craneIvoryTopGrad)" stroke="#9A5B25" strokeWidth="1.6" />
+                <polygon points="-24,18 8,22 38,2 10,8" fill="#8E5625" fillOpacity="0.32" />
+                <circle cx="4" cy="4" r="10.5" fill="#1F2E28" stroke="#C89B54" strokeWidth="1.3" />
                 <g transform={`translate(4, 4) rotate(${gear32Angle * 1.4})`}>
                   <path d={microCraneGearPath} fill="url(#brassMetalGrad)" fillRule="evenodd" />
                 </g>
@@ -1208,51 +1163,54 @@ export function App() {
 
                 {/* Articulated Neck, Crown Crest & Beak */}
                 <g transform={`translate(28, -2) rotate(${craneNeckDeg})`}>
-                  <polygon points="-6,6 10,-48 22,-42 8,10" fill="url(#craneIvoryTopGrad)" stroke="#D97706" strokeWidth="1.6" />
-                  <polygon points="10,-48 26,-62 46,-54 22,-42" fill="#FFFFFF" stroke="#F59E0B" strokeWidth="1.6" />
-                  <polygon points="26,-62 56,-56 24,-48" fill="#F59E0B" />
-                  <circle cx="24" cy="-54" r="2.6" fill="#E11D48" />
+                  <polygon points="-6,6 10,-48 22,-42 8,10" fill="url(#craneIvoryTopGrad)" stroke="#9A5B25" strokeWidth="1.5" />
+                  <polygon points="10,-48 26,-62 46,-54 22,-42" fill="#FAF6EE" stroke="#C89B54" strokeWidth="1.5" />
+                  <polygon points="26,-62 56,-56 24,-48" fill="#C89B54" />
+                  <circle cx="24" cy="-54" r="2.6" fill="#BE123C" />
                   <RubyChaton x={2} y={4} r={2.4} />
                 </g>
 
                 {/* Near Sunlit Origami Primary Wing & Articulated Outer Wingtip */}
                 <g transform={`translate(4, -6) rotate(${-craneWingDeg})`}>
-                  <polygon points="0,0 -52,-54 -8,-84 22,-18" fill="url(#craneIvoryTopGrad)" stroke="#D97706" strokeWidth="1.7" />
-                  <polygon points="-8,-84 -42,-104 -92,-76 -52,-54" fill="#FFFFFF" stroke="#F59E0B" strokeWidth="1.6" />
-                  <line x1="0" y1="0" x2="-52" y2="-54" stroke="#B45309" strokeWidth="1.4" />
+                  <polygon points="0,0 -52,-54 -8,-84 22,-18" fill="url(#craneIvoryTopGrad)" stroke="#9A5B25" strokeWidth="1.6" />
+                  <polygon points="-8,-84 -42,-104 -92,-76 -52,-54" fill="#FAF6EE" stroke="#C89B54" strokeWidth="1.5" />
+                  <line x1="0" y1="0" x2="-52" y2="-54" stroke="#9A5B25" strokeWidth="1.3" />
                   <RubyChaton x={0} y={0} r={2.6} />
                 </g>
 
                 {selectedHotspot === "crane" && (
-                  <>
-                    <circle cx="0" cy="-26" r="96" fill="none" stroke="#2DD4BF" strokeWidth="2.6" className="hotspot-pulse" />
-                    <path d="M -112 -96 L -112 -112 L -94 -112 M 94 -112 L 112 -112 L 112 -96 M -112 24 L -112 40 L -94 40 M 94 40 L 112 40 L 112 24" fill="none" stroke="#14B8A6" strokeWidth="2.4" />
-                  </>
+                  <path
+                    d="M -112 -96 L -112 -112 L -94 -112 M 94 -112 L 112 -112 L 112 -96 M -112 24 L -112 40 L -94 40 M 94 40 L 112 40 L 112 24"
+                    fill="none"
+                    stroke="#E5C27D"
+                    strokeWidth="1.6"
+                    className="hotspot-pulse"
+                  />
                 )}
               </g>
 
-              {/* Cutaway Layer 1 (Optional): Acoustic Resonance Ripples & Rising Note Arcs */}
+              {/* Cutaway Layer 1 (Optional): Acoustic Resonance Ripples */}
               {showAcoustic && (
                 <g id="layer-acoustic" data-svg-layer="acoustic" pointerEvents="none">
                   {activePluckedNotes.map((n) => {
                     const dt = timeSec - n.beatSec;
                     const px = 574 + n.tineIndex * 11.4;
                     const py = 415 + n.tineIndex * 0.85;
-                    const waveR = 10 + dt * 62;
-                    const fade = Math.max(0.15, 1 - dt * 2.1);
+                    const waveR = 10 + dt * 56;
+                    const fade = Math.max(0.18, 1 - dt * 2.1);
                     return (
                       <g key={`wave-${n.id}`} opacity={fade}>
-                        <circle cx={px} cy={py} r={waveR} fill="none" stroke="#FDE047" strokeWidth="2.2" />
-                        <circle cx={px} cy={py} r={waveR * 0.55} fill="none" stroke="#5EEAD4" strokeWidth="1.5" />
+                        <circle cx={px} cy={py} r={waveR} fill="none" stroke="#E5C27D" strokeWidth="1.8" />
+                        <circle cx={px} cy={py} r={waveR * 0.55} fill="none" stroke="#D4BE98" strokeWidth="1.2" />
                         <path
                           d={`M ${px} ${py - 8} Q ${px - 60} ${py - 120} 480 ${230 - pedestalLift}`}
                           fill="none"
-                          stroke="#FDE68A"
+                          stroke="#E5C27D"
                           strokeDasharray="4 4"
-                          strokeWidth="1.8"
-                          opacity="0.7"
+                          strokeWidth="1.4"
+                          opacity="0.65"
                         />
-                        <text x={px - 10} y={294 - dt * 42} fill="#FEF08A" fontFamily="monospace" fontSize="13" fontWeight="800">
+                        <text x={px - 10} y={294 - dt * 42} fill="#F3E2BA" fontFamily="monospace" fontSize="12" fontWeight="700">
                           ♪ {n.note}
                         </text>
                       </g>
@@ -1262,119 +1220,144 @@ export function App() {
                     <circle
                       cx="480"
                       cy={224 - pedestalLift}
-                      r={104 + Math.sin(timeSec * 8) * 6}
+                      r={104 + Math.sin(timeSec * 8) * 5}
                       fill="none"
-                      stroke="#5EEAD4"
-                      strokeDasharray="8 5"
-                      strokeWidth="2"
-                      opacity="0.65"
+                      stroke="#E5C27D"
+                      strokeDasharray="6 5"
+                      strokeWidth="1.5"
+                      opacity="0.55"
                     />
                   )}
                 </g>
               )}
 
-              {/* Cutaway Layer 2 (Optional): Torque Force-Flow Vectors & Gear Rotation Arcs */}
+              {/* Cutaway Layer 2 (Optional): Torque Force-Flow Vectors */}
               {showTorque && (
                 <g id="layer-torque" data-svg-layer="torque" pointerEvents="none">
-                  <path d="M 326 406 A 46 46 0 0 1 394 402" fill="none" stroke="#38BDF8" strokeWidth="2.8" />
-                  <polygon points="392,397 400,404 390,407" fill="#38BDF8" />
-                  <path d="M 436 422 A 20 20 0 0 0 402 408" fill="none" stroke="#F472B6" strokeWidth="2.5" />
-                  <polygon points="404,403 398,411 408,413" fill="#F472B6" />
-                  <line x1="504" y1="312" x2="504" y2={266 - pedestalLift} stroke="#2DD4BF" strokeWidth="2.6" strokeDasharray="5 3" />
-                  <polygon points={`499,${270 - pedestalLift} 504,${258 - pedestalLift} 509,${270 - pedestalLift}`} fill="#2DD4BF" />
-                  <text x="518" y="302" fill="#5EEAD4" fontFamily="monospace" fontSize="10" fontWeight="800">
+                  <path d="M 326 406 A 46 46 0 0 1 394 402" fill="none" stroke="#E5C27D" strokeWidth="2.2" />
+                  <polygon points="392,397 400,404 390,407" fill="#E5C27D" />
+                  <path d="M 436 422 A 20 20 0 0 0 402 408" fill="none" stroke="#D97757" strokeWidth="2" />
+                  <polygon points="404,403 398,411 408,413" fill="#D97757" />
+                  <line x1="504" y1="312" x2="504" y2={266 - pedestalLift} stroke="#DFC086" strokeWidth="2" strokeDasharray="5 3" />
+                  <polygon points={`499,${270 - pedestalLift} 504,${258 - pedestalLift} 509,${270 - pedestalLift}`} fill="#DFC086" />
+                  <text x="518" y="302" fill="#E5C27D" fontFamily="monospace" fontSize="9.5" fontWeight="700">
                     TORQUE LIFT
                   </text>
                 </g>
               )}
             </svg>
-          </div>
+            </div>
 
-          {/* Card 2: Timeline Playback Controls & 5 Stage Bookmarks */}
-          <div className="card controls-card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button
-                  type="button"
-                  data-testid="play-pause-btn"
-                  className="btn primary"
-                  disabled={reducedMotion}
-                  onClick={handleTogglePlay}
-                >
-                  {playing ? "暂停播放" : "播放动画"}
-                </button>
-                <button
-                  type="button"
-                  data-testid="reset-btn"
-                  className="btn"
-                  onClick={() => jumpToTime(0, false)}
-                >
-                  重置 0.0s
-                </button>
+            {/* Single Clean Architectural Ledger Strip (Replaces 5 noisy KPI boxes) */}
+            <div className="ledger-bar" aria-label="实时运行指标">
+              <div className="ledger-cell">
+                <div className="ledger-label">时间进度</div>
+                <div data-testid="hud-time" className="ledger-val tabular-nums">
+                  {timeSec.toFixed(1)}s / {DURATION.toFixed(1)}s
+                </div>
+              </div>
+              <div className="ledger-cell">
+                <div className="ledger-label">当前乐章</div>
+                <div data-testid="hud-stage" className="ledger-val">
+                  {currentStage.id}
+                </div>
+              </div>
+              <div className="ledger-cell">
+                <div className="ledger-label">已奏音符</div>
+                <div data-testid="hud-notes" className="ledger-val tabular-nums">
+                  {playedNotesCount} / {NOTES.length}
+                </div>
+              </div>
+              <div className="ledger-cell">
+                <div className="ledger-label">纸鹤翼角</div>
+                <div data-testid="hud-progress" className="ledger-val tabular-nums">
+                  {craneWingDeg.toFixed(0)}°
+                </div>
+              </div>
+              <div className="ledger-cell">
+                <div className="ledger-label">透视图层</div>
+                <div data-testid="hud-layers" className="ledger-val tabular-nums">
+                  {visibleLayersCount} / 3
+                </div>
+              </div>
+            </div>
+
+            {/* Clean Timeline Playback Bar & 5 Stage Tabs */}
+            <div className="controls-card">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    data-testid="play-pause-btn"
+                    className="btn primary"
+                    disabled={reducedMotion}
+                    onClick={handleTogglePlay}
+                  >
+                    {playing ? "暂停播放" : "播放动画"}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="reset-btn"
+                    className="btn"
+                    onClick={() => jumpToTime(0, false)}
+                  >
+                    重置 0.0s
+                  </button>
+                </div>
+
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>倍速</span>
+                  {[0.5, 1, 2].map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      data-speed-btn={sp}
+                      className={`btn ${speed === sp ? "active" : ""}`}
+                      onClick={() => setSpeed(sp)}
+                    >
+                      {sp}x
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: "#94A3B8" }}>倍速：</span>
-                {[0.5, 1, 2].map((sp) => (
+              <input
+                id="timeline-scrubber"
+                className="atelier-scrubber"
+                aria-label="时间轴滑块"
+                type="range"
+                min={0}
+                max={DURATION}
+                step={0.1}
+                value={timeSec}
+                onChange={(e) => jumpToTime(Number(e.target.value), false)}
+                style={{
+                  background: `linear-gradient(90deg, #9a5b25 ${(progress * 100).toFixed(1)}%, #d8cfc0 ${(progress * 100).toFixed(1)}%)`,
+                }}
+              />
+
+              <div className="stage-bookmarks">
+                {tokens.timeline.stages.map((st, idx) => (
                   <button
-                    key={sp}
+                    key={st.id}
                     type="button"
-                    data-speed-btn={sp}
-                    className={`btn ${speed === sp ? "active" : ""}`}
-                    onClick={() => setSpeed(sp)}
+                    data-stage-bookmark={st.id}
+                    className={`bookmark-btn ${currentStage.id === st.id ? "active" : ""}`}
+                    onClick={() => jumpToTime(st.bookmarkSec)}
                   >
-                    {sp}x
+                    <div>0{idx + 1} · {st.labelZh}</div>
+                    <div className="tabular-nums" style={{ fontSize: 10, opacity: 0.72 }}>{st.bookmarkSec.toFixed(1)}s</div>
                   </button>
                 ))}
               </div>
             </div>
-
-            <input
-              id="timeline-scrubber"
-              className="atelier-scrubber"
-              aria-label="时间轴滑块"
-              type="range"
-              min={0}
-              max={DURATION}
-              step={0.1}
-              value={timeSec}
-              onChange={(e) => jumpToTime(Number(e.target.value), false)}
-              style={{
-                background: `linear-gradient(90deg, #F59E0B ${(progress * 100).toFixed(1)}%, rgba(51, 65, 85, 0.78) ${(progress * 100).toFixed(1)}%)`,
-              }}
-            />
-
-            <div className="stage-bookmarks">
-              {tokens.timeline.stages.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  data-stage-bookmark={st.id}
-                  className={`btn ${currentStage.id === st.id ? "active" : ""}`}
-                  onClick={() => jumpToTime(st.bookmarkSec)}
-                >
-                  <div>{st.labelZh}</div>
-                  <div style={{ fontSize: 10, opacity: 0.78 }}>{st.id} ({st.bookmarkSec}s)</div>
-                </button>
-              ))}
-            </div>
           </div>
 
-          {/* Right Rail: Dark Atelier Tinted Mechanical Inspector + 3 Cutaway Layer Toggles + Stage Readout */}
-          <div className="right-rail">
-            <div
-              className="card"
-              data-testid="hotspot-inspector"
-              style={{
-                background: darkCardSurface,
-                borderColor: info.color,
-                borderWidth: "1.5px",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#CBD5E1" }}>
-                  机关构造检视器（{syncHotspotStage ? "切换联动阶段起点" : "已锁定当前帧"}）
-                </div>
+          {/* Right Column: Unified Editorial Monograph Sheet (Zero Stacked Card Soup) */}
+          <aside className="monograph-sheet" aria-label="机械构造图鉴与说明">
+            <div className="sheet-section" data-testid="hotspot-inspector">
+              <div className="section-heading-row">
+                <span className="section-kicker">机芯构造解说</span>
                 <button
                   type="button"
                   data-testid="hotspot-stage-sync-btn"
@@ -1382,73 +1365,82 @@ export function App() {
                   style={{ fontSize: 11, padding: "3px 8px" }}
                   onClick={() => setSyncHotspotStage((v) => !v)}
                 >
-                  {syncHotspotStage ? "切热点跳阶段：开启" : "切热点跳阶段：锁定当前帧"}
+                  {syncHotspotStage ? "切热点跳阶段：开" : "锁定当前帧"}
                 </button>
               </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+
+              <div className="tab-strip">
                 {(["escapement", "gears", "musicbox", "crane"] as const).map((hid) => (
                   <button
                     key={hid}
                     type="button"
                     data-hotspot-btn={hid}
-                    className={`btn ${selectedHotspot === hid ? "primary" : ""}`}
-                    style={
-                      selectedHotspot === hid
-                        ? { background: HOTSPOT_INFO[hid].color, borderColor: "#FEF3C7", color: "#ffffff" }
-                        : undefined
-                    }
+                    className={`tab-btn ${selectedHotspot === hid ? "active" : ""}`}
                     onClick={() => selectHotspot(hid)}
                   >
                     {hid === "escapement" ? "发条擒纵" : hid === "gears" ? "咬合齿轮" : hid === "musicbox" ? "音筒钢梳" : "机械纸鹤"}
                   </button>
                 ))}
               </div>
-              <div style={{ borderLeft: `4px solid ${info.color}`, paddingLeft: 12 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+
+              <div style={{ borderLeft: `3px solid ${info.color}`, paddingLeft: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
                   <HotspotMiniDiagram hotspot={selectedHotspot} gearAngle={gear48Angle} wingDeg={craneWingDeg} />
                   <div>
-                    <h2 data-testid="inspector-title" style={{ margin: "0 0 2px", fontSize: 17, color: "#F8FAFC" }}>
+                    <h2 data-testid="inspector-title" style={{ margin: "0 0 2px", fontFamily: "var(--serif)", fontSize: 16.5, color: "var(--ink)" }}>
                       {info.title}
                     </h2>
-                    <div style={{ fontSize: 11.5, color: "#94A3B8", fontWeight: 600 }}>{info.titleEn}</div>
+                    <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{info.titleEn}</div>
                   </div>
                 </div>
-                <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.55, color: "#CBD5E1" }}>{info.role}</p>
-                <div data-testid="inspector-live-metrics" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.65, color: "var(--ink-body)" }}>{info.role}</p>
+
+                <div data-testid="inspector-live-metrics" className="spec-rows">
                   {inspectorMetrics.map((m) => (
-                    <span
-                      key={m}
-                      className="tabular-nums"
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 700,
-                        color: "#F8FAFC",
-                        background: "rgba(15, 23, 42, 0.85)",
-                        border: `1px solid ${info.color}`,
-                        borderRadius: 999,
-                        padding: "3px 9px",
-                      }}
-                    >
-                      {m}
-                    </span>
+                    <div key={m.label} className="spec-row">
+                      <span style={{ color: "var(--ink-muted)" }}>{m.label}</span>
+                      <span className="tabular-nums" style={{ fontFamily: "var(--mono)", fontWeight: 600, color: "var(--ink)" }}>
+                        {m.value}
+                      </span>
+                    </div>
                   ))}
                 </div>
               </div>
             </div>
 
-            <div className="card">
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", marginBottom: 10 }}>
-                SVG 剖面透视图层开关（Cutaway Overlays）
+            <div className="sheet-section">
+              <div className="section-heading-row">
+                <span className="section-kicker">当前联动简述</span>
+                <span className="tabular-nums" style={{ fontFamily: "var(--mono)", fontSize: 12, fontWeight: 600, color: "var(--brass)" }}>
+                  ♪ {latestNote.note} · {Math.round(latestNote.freqHz)} Hz
+                </span>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <p style={{ margin: "0 0 10px", fontSize: 12.5, lineHeight: 1.6, color: "var(--ink-body)" }}>{stageMeta.story}</p>
+              <div style={{ fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.7 }}>
+                <div>发条盒：{stageMeta.mech.barrel}</div>
+                <div>齿轮组：{stageMeta.mech.gear}</div>
+                <div>机械鹤：{stageMeta.mech.crane}</div>
+              </div>
+              {exportStatus && (
+                <div data-testid="export-svg-status" style={{ marginTop: 10, fontSize: 12, color: "var(--brass)", fontWeight: 600 }}>
+                  {exportStatus}
+                </div>
+              )}
+            </div>
+
+            <div className="sheet-section">
+              <div className="section-heading-row" style={{ marginBottom: 8 }}>
+                <span className="section-kicker">工程辅助图层（默认隐藏）</span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <button
                   type="button"
                   data-layer-toggle="acoustic"
                   className={`btn layer-toggle-row ${showAcoustic ? "active" : ""}`}
                   onClick={() => setShowAcoustic((v) => !v)}
                 >
-                  <span>声学共鸣与音符波纹 (Acoustic Waves)</span>
-                  <span style={{ fontSize: 11, color: showAcoustic ? "#FDE047" : "#64748B" }}>{showAcoustic ? "● 开启" : "○ 关闭"}</span>
+                  <span>声学共鸣波纹</span>
+                  <span style={{ fontSize: 11, color: showAcoustic ? "var(--brass)" : "var(--ink-muted)" }}>{showAcoustic ? "已开启" : "关闭"}</span>
                 </button>
                 <button
                   type="button"
@@ -1456,8 +1448,8 @@ export function App() {
                   className={`btn layer-toggle-row ${showTorque ? "active" : ""}`}
                   onClick={() => setShowTorque((v) => !v)}
                 >
-                  <span>齿轮扭矩与力流矢 (Torque Vectors)</span>
-                  <span style={{ fontSize: 11, color: showTorque ? "#38BDF8" : "#64748B" }}>{showTorque ? "● 开启" : "○ 关闭"}</span>
+                  <span>齿轮扭矩方向矢</span>
+                  <span style={{ fontSize: 11, color: showTorque ? "var(--brass)" : "var(--ink-muted)" }}>{showTorque ? "已开启" : "关闭"}</span>
                 </button>
                 <button
                   type="button"
@@ -1465,32 +1457,12 @@ export function App() {
                   className={`btn layer-toggle-row ${showRuler ? "active" : ""}`}
                   onClick={() => setShowRuler((v) => !v)}
                 >
-                  <span>节拍音轨与工艺标尺 (Score Ruler)</span>
-                  <span style={{ fontSize: 11, color: showRuler ? "#2DD4BF" : "#64748B" }}>{showRuler ? "● 开启" : "○ 关闭"}</span>
+                  <span>分度圆与音轨标尺</span>
+                  <span style={{ fontSize: 11, color: showRuler ? "var(--brass)" : "var(--ink-muted)" }}>{showRuler ? "已开启" : "关闭"}</span>
                 </button>
               </div>
             </div>
-
-            <div className="card">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>当前阶段与机关耦合解读</span>
-                <span className="mech-pill active tabular-nums">
-                  ♪ {latestNote.note} · {Math.round(latestNote.freqHz)} Hz
-                </span>
-              </div>
-              <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "#CBD5E1", marginBottom: 10 }}>{stageMeta.story}</div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <span className="mech-pill">发条盒：{stageMeta.mech.barrel}</span>
-                <span className="mech-pill">齿轮组：{stageMeta.mech.gear}</span>
-                <span className="mech-pill">机械鹤：{stageMeta.mech.crane}</span>
-              </div>
-              {exportStatus && (
-                <div data-testid="export-svg-status" style={{ marginTop: 10, fontSize: 12, color: "#2DD4BF", fontWeight: 700 }}>
-                  {exportStatus}
-                </div>
-              )}
-            </div>
-          </div>
+          </aside>
         </section>
       </main>
     </div>

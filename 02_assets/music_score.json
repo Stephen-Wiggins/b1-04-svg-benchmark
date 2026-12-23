@@ -65,8 +65,8 @@
       "title": "发条盒与瑞士擒纵核心",
       "titleEn": "Mainspring Barrel & Lever Escapement",
       "role": "侧边黄铜发条钥匙转动为红铜游丝发条卷蓄势能，棘爪单向锁止回弹，并与高频摆轮游丝共同节拍释放动力。",
-      "color": "#C2410C",
-      "bgTint": "#FFF7ED",
+      "color": "#A8441F",
+      "bgTint": "#F7F2EC",
       "defaultStageId": "WindUp",
       "defaultTimeSec": 0.0
     },
@@ -74,8 +74,8 @@
       "title": "精密渐开线咬合齿轮组",
       "titleEn": "48T : 16T : 32T Coupled Brass Gear Train",
       "role": "严格按齿数比（48T 主动轮驱动 16T 过桥轮再驱动 32T 音筒轴）反向零滑差咬合旋转，同步驱动中央推杆抬升舞台。",
-      "color": "#0284C7",
-      "bgTint": "#F0F9FF",
+      "color": "#475569",
+      "bgTint": "#F4F3EF",
       "defaultStageId": "GearCascade",
       "defaultTimeSec": 1.4
     },
@@ -83,8 +83,8 @@
       "title": "乐谱滚筒与 12 音钢梳",
       "titleEn": "Pinned Brass Cylinder & Cantilever Steel Comb",
       "role": "16 枚黄铜音钉依真实乐谱坐标嵌入旋转滚筒表面，在精确节拍点下压 12 根渐变钢梳齿后弹射发声并激起声波光环。",
-      "color": "#D97706",
-      "bgTint": "#FFFBEB",
+      "color": "#9A5B25",
+      "bgTint": "#F8F3EA",
       "defaultStageId": "CombPluck",
       "defaultTimeSec": 3.0
     },
@@ -92,8 +92,8 @@
       "title": "机械千纸鹤与琉璃星穹",
       "titleEn": "Articulated Origami Brass Crane Automaton",
       "role": "由黄铜转盘顶柱托举而起的多关节折纸机械鹤，随乐章高低展合层叠瓷白金边双翼并点亮穹顶星辰共鸣。",
-      "color": "#0D9488",
-      "bgTint": "#F0FDFA",
+      "color": "#2F6B5E",
+      "bgTint": "#F2F6F4",
       "defaultStageId": "HarmonicBloom",
       "defaultTimeSec": 5.2
     }
