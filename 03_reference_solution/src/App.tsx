@@ -96,8 +96,8 @@ export function App() {
       const dt = ((now - last) / 1000) * speed;
       last = now;
       setTimeSec((prev) => {
-        const nxt = prev + dt;
-        return nxt >= DURATION ? 0 : nxt;
+        const raw = prev + dt;
+        return raw < DURATION ? raw : raw % DURATION;
       });
       raf = requestAnimationFrame(tick);
     };
@@ -107,9 +107,13 @@ export function App() {
 
   const progress = Math.min(1, Math.max(0, timeSec / DURATION));
   const currentStage = useMemo(() => {
+    const stages = tokens.timeline.stages;
     return (
-      tokens.timeline.stages.find((st) => timeSec >= st.startSec && timeSec <= st.endSec) ??
-      tokens.timeline.stages[tokens.timeline.stages.length - 1]
+      stages.find((st, idx) =>
+        idx < stages.length - 1
+          ? timeSec >= st.startSec && timeSec < st.endSec
+          : timeSec >= st.startSec && timeSec <= st.endSec,
+      ) ?? stages[stages.length - 1]
     );
   }, [timeSec]);
 
@@ -166,7 +170,7 @@ export function App() {
   const handleExportSpecJson = () => {
     const payload = {
       lab: "BioSynth Helix Lab",
-      timeSec,
+      timeSec: Number(timeSec.toFixed(2)),
       stage: currentStage.id,
       activeCodon,
       peptideCount,
@@ -259,6 +263,9 @@ export function App() {
               id="main-biosynth-svg"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 900 480"
+              data-time-sec={timeSec.toFixed(1)}
+              data-stage={currentStage.id}
+              data-reduced-motion={reducedMotion ? "true" : "false"}
               style={{ width: "100%", height: "auto", display: "block", borderRadius: 12, background: "#081221" }}
             >
               <defs>

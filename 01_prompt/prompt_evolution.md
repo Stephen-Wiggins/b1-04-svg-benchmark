@@ -12,8 +12,8 @@
 1. **主 SVG 交互舞台（`viewBox="0 0 900 480"`）**：
    - 完整绘制多层规范化 SVG 矢量要素：核糖体 `60S / 40S` 双亚基腔体与 `E / P / A` 三位点槽、mRNA 双链轨迹路径（`stroke-dasharray` / `stroke-dashoffset` 行进感及 8 组三联体密码子 `AUG..UGA` 徽章）、动态定位的 tRNA 转运臂旋转角度、按时间进度逐颗生长的多肽氨基酸螺旋链（`Met..Stop`，由 `0` 颗渐增至 `8` 颗）以及 ATP 能量脉冲光环与催化弧线。
 2. **确定性 8 秒时间线与播控面板**：
-   - 划分 5 个具名关键帧阶段：`Initiation (0.0–1.5s)`、`Docking (1.5–3.2s)`、`PeptideBond (3.2–5.0s)`、`Translocation (5.0–6.6s)`、`Termination (6.6–8.0s)`；
-   - 提供时间轴滑块（`0.0s` 到 `8.0s`，步长 `0.1s`）、`播放 / 暂停` 按钮、`重置到 0.0s` 按钮、倍速切换（`0.5x` / `1x` / `2x`）以及直接点击 5 个阶段书签跳转至对应时间点（`0.4s / 2.2s / 4.0s / 5.8s / 7.4s`）。
+   - 划分 5 个具名关键帧阶段（前四段采用左闭右开 `[start, end)`，末段 `Termination` 闭区间包含 `8.0s`）：`Initiation [0.0, 1.5)`、`Docking [1.5, 3.2)`、`PeptideBond [3.2, 5.0)`、`Translocation [5.0, 6.6)`、`Termination [6.6, 8.0]`；
+   - 提供时间轴滑块（`0.0s` 到 `8.0s`，步长 `0.1s`；手动拖拽至 `8.0s` 保持终帧画面）、`播放 / 暂停` 按钮（跨越 `8.0s` 时按余数循环续播，不丢帧间余量；暂停后保持当前时刻）、`重置到 0.0s` 按钮、倍速切换（`0.5x` / `1x` / `2x`）以及直接点击 5 个阶段书签跳转至对应时间点（`0.4s / 2.2s / 4.0s / 5.8s / 7.4s`）。
 
 ---
 
@@ -27,7 +27,7 @@
    - 新增 3 个独立 SVG `<g>` 图层复选/切换按钮：`氢键网络（Hydrogen Bonds）`、`能量矢量箭头（Energy Vectors）`、`几何标注网格（Annotation Grid）`，点击立即控制对应 SVG `<g>` 图层的显隐状态。
 3. **当前帧纯 SVG 源码导出 + 关键帧规格 JSON 导出**：
    - 点击「导出当前帧 .svg」调用浏览器 `XMLSerializer` 实时序列化当前进度下的主 SVG DOM 树为可独立在矢量软件打开的 `.svg` 文本文件并显示状态确认提示；
-   - 点击「导出规格 .json」导出包含 `timeSec`、`stage`、`activeCodon`、`peptideCount`、`ribosomeX` 与图层状态的完整结构化规格 JSON。
+   - 点击「导出规格 .json」导出包含 `timeSec`、`stage`、`activeCodon`、`peptideCount`、`ribosomeX`、`layers` 与 `reducedMotion` 状态的完整结构化规格 JSON，并与导出的 `.svg` DOM 严格一一对应。
 
 ---
 

@@ -160,13 +160,88 @@ async function run() {
     const time2x = await clockPage.getByTestId("hud-time").textContent();
     await clockCtx.close();
 
+    // Verify clock wrap-around across 8.0s (preserve remainder), continuous multi-lap, and pause retention
+    const wrapCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const wrapPage = await wrapCtx.newPage();
+    await wrapPage.clock.install();
+    await wrapPage.goto(baseUrl, { waitUntil: "networkidle" });
+    await wrapPage.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "7.9");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await wrapPage.getByTestId("play-pause-btn").click();
+    await wrapPage.clock.runFor(300);
+    const timeWrapTxt = await wrapPage.getByTestId("hud-time").textContent();
+    // Advance 1 full lap (8.0s) + 0.4s -> should land near 0.6s, then +8.3s -> lap 2 near 0.9s
+    await wrapPage.clock.runFor(8400);
+    const timeLap1Txt = await wrapPage.getByTestId("hud-time").textContent();
+    await wrapPage.clock.runFor(8300);
+    const timeLap2Txt = await wrapPage.getByTestId("hud-time").textContent();
+    // Pause and verify time holds completely steady across 500ms
+    await wrapPage.getByTestId("play-pause-btn").click();
+    const timeAtPause = await wrapPage.getByTestId("hud-time").textContent();
+    await wrapPage.clock.runFor(500);
+    const timeAfterPauseWait = await wrapPage.getByTestId("hud-time").textContent();
+    // 2x cross-boundary wrap + multi-lap verification
+    await wrapPage.locator('[data-speed-btn="2"]').click();
+    await wrapPage.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "7.5");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await wrapPage.getByTestId("play-pause-btn").click();
+    await wrapPage.clock.runFor(500);
+    const time2xWrapTxt = await wrapPage.getByTestId("hud-time").textContent();
+    await wrapPage.clock.runFor(4500);
+    const time2xMultiLapTxt = await wrapPage.getByTestId("hud-time").textContent();
+    await wrapCtx.close();
+
     const t1 = parseFloat((time1x || "0").split("s")[0]);
     const t2 = parseFloat((time2x || "0").split("s")[0]);
-    record("F-01", Math.abs(t1 - 4.6) <= 0.15, `clock1x600ms=${time1x}`);
+    const tWrap = parseFloat((timeWrapTxt || "0").split("s")[0]);
+    const tLap1 = parseFloat((timeLap1Txt || "0").split("s")[0]);
+    const tLap2 = parseFloat((timeLap2Txt || "0").split("s")[0]);
+    const t2xWrap = parseFloat((time2xWrapTxt || "0").split("s")[0]);
+    const t2xMulti = parseFloat((time2xMultiLapTxt || "0").split("s")[0]);
+    const wrapOk = Math.abs(tWrap - 0.2) <= 0.15;
+    const multiLapOk = Math.abs(tLap1 - 0.6) <= 0.25 && Math.abs(tLap2 - 0.9) <= 0.25;
+    const speed2LapOk = Math.abs(t2xWrap - 0.5) <= 0.15 && Math.abs(t2xMulti - 1.5) <= 0.35;
+    const pauseHoldOk = timeAtPause === timeAfterPauseWait;
+    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk, `1x600ms=${time1x}, wrap7.9+0.3=${timeWrapTxt}, laps=${timeLap1Txt}->${timeLap2Txt}, pauseHold=${timeAtPause}->${timeAfterPauseWait}`);
     record("F-02", timeAfterReset === "0.0s / 8.0s", `afterReset=${timeAfterReset}`);
-    record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15, `speed2Active=${speed2Active}, clock2x600ms=${time2x}`);
+    record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15 && speed2LapOk, `speed2Active=${speed2Active}, 2x600ms=${time2x}, 2xWrap=${time2xWrapTxt}, 2xMulti=${time2xMultiLapTxt}`);
 
-    // Stage bookmarks + monotonic ribosome shift (F-05, Q-03, Q-04, F-14)
+    // Stage bookmarks + monotonic ribosome shift + half-open stage boundary tests (F-05, Q-03, Q-04, F-14)
+    const boundaryCases = [
+      [1.4, "Initiation"],
+      [1.5, "Docking"],
+      [3.1, "Docking"],
+      [3.2, "PeptideBond"],
+      [4.9, "PeptideBond"],
+      [5.0, "Translocation"],
+      [6.5, "Translocation"],
+      [6.6, "Termination"],
+      [8.0, "Termination"],
+    ];
+    const boundaryResults = [];
+    for (const [sec, expectedStage] of boundaryCases) {
+      await page.evaluate((v) => {
+        const el = document.getElementById("timeline-scrubber");
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+        setter.call(el, String(v));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, sec);
+      const actualStage = await page.getByTestId("hud-stage").textContent();
+      boundaryResults.push({ sec, expectedStage, actualStage, ok: actualStage === expectedStage });
+    }
+    const allBoundariesOk = boundaryResults.every((b) => b.ok);
+
     await page.locator('[data-stage-bookmark="Initiation"]').click();
     const initStage = await page.getByTestId("hud-stage").textContent();
     const initPep = await page.getByTestId("hud-peptides").textContent();
@@ -181,7 +256,7 @@ async function run() {
 
     const x1 = Number((ribXInit || "").match(/translate\(([0-9.]+)/)?.[1] || 0);
     const x2 = Number((ribXTerm || "").match(/translate\(([0-9.]+)/)?.[1] || 0);
-    record("F-05", initStage === "Initiation" && termStage === "Termination", `${initStage}->${termStage}`);
+    record("F-05", initStage === "Initiation" && termStage === "Termination" && allBoundariesOk, `${initStage}->${termStage}, boundaries=${boundaryResults.filter((b) => b.ok).length}/${boundaryResults.length}`);
     record("Q-03", initStage === "Initiation" && initPep === "0 / 8" && initProg === "5%", `${initStage}/${initPep}/${initProg}`);
     record("Q-04", termStage === "Termination" && termPep === "7 / 8" && termProg === "93%", `${termStage}/${termPep}/${termProg}`);
     record("F-14", x2 > x1, `ribosomeX: ${x1} -> ${x2}`);
@@ -227,32 +302,122 @@ async function run() {
     await page.locator('[data-layer-toggle="vectors"]').click();
     await page.locator('[data-layer-toggle="grid"]').click();
 
-    // Real SVG & JSON spec download capture + payload inspection (F-11, Q-07)
-    const [svgDl] = await Promise.all([
-      page.waitForEvent("download"),
-      page.getByTestId("export-svg-btn").click(),
-    ]);
-    const svgContent = fs.readFileSync(await svgDl.path(), "utf-8");
-    const expTxt = await page.getByTestId("export-svg-status").textContent();
-    const expBytes = Buffer.byteLength(svgContent, "utf-8");
-    const svgValid = svgContent.includes("<svg") && svgContent.includes("STAGE=TERMINATION") && expBytes > 5000;
+    // Real SVG XML DOM parsing & JSON spec verification across mid-frame and layer-toggled reduced-motion end-frame (F-11, Q-07, V-06, F-12)
+    async function captureAndVerifyExportPair(exp) {
+      const [svgDl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-svg-btn").click()]);
+      const svgContent = fs.readFileSync(await svgDl.path(), "utf-8");
+      const expTxt = await page.getByTestId("export-svg-status").textContent();
+      const [specDl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-spec-btn").click()]);
+      const specJson = JSON.parse(fs.readFileSync(await specDl.path(), "utf-8"));
+      const uiHudTime = await page.getByTestId("hud-time").textContent();
+      const uiHudStage = await page.getByTestId("hud-stage").textContent();
+      const uiRibTransform = await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').getAttribute("transform");
 
-    const [specDl] = await Promise.all([
-      page.waitForEvent("download"),
-      page.getByTestId("export-spec-btn").click(),
-    ]);
-    const specJson = JSON.parse(fs.readFileSync(await specDl.path(), "utf-8"));
-    const specValid = specJson.stage === "Termination" && specJson.peptideCount === 8 && specJson.activeCodon?.code === "UGA" && specJson.ribosomeX === 520;
-    record("F-11", svgValid && specValid && Boolean(expTxt && expTxt.includes(".svg")), `svg=${svgDl.suggestedFilename()} (${expBytes}B), jsonStage=${specJson.stage}`);
-    record("Q-07", svgValid && specValid, `expBytes=${expBytes}, hasStage=${svgContent.includes("STAGE=TERMINATION")}, specCodon=${specJson.activeCodon?.code}`);
+      const svgAst = await page.evaluate((raw) => {
+        const doc = new DOMParser().parseFromString(raw, "image/svg+xml");
+        const err = doc.querySelector("parsererror");
+        const svg = doc.documentElement;
+        const rib = svg.querySelector('[data-hotspot="ribosome"]');
+        const tr = rib?.getAttribute("transform") || "";
+        const m = tr.match(/translate\(([^,]+),/);
+        return {
+          parseError: Boolean(err),
+          tagName: svg.tagName,
+          viewBox: svg.getAttribute("viewBox"),
+          dataTimeSec: svg.getAttribute("data-time-sec"),
+          dataStage: svg.getAttribute("data-stage"),
+          dataReducedMotion: svg.getAttribute("data-reduced-motion"),
+          peptideCount: svg.querySelectorAll("[data-peptide-node]").length,
+          ribTransform: tr,
+          ribX: m ? Number(Number(m[1]).toFixed(2)) : null,
+          hasBondsLayer: Boolean(svg.querySelector('[data-svg-layer="bonds"]')),
+          hasVectorsLayer: Boolean(svg.querySelector('[data-svg-layer="vectors"]')),
+          hasGridLayer: Boolean(svg.querySelector('[data-svg-layer="grid"]')),
+        };
+      }, svgContent);
 
-    // Reduced Motion mode (V-06, F-12)
+      const expBytes = Buffer.byteLength(svgContent, "utf-8");
+      const ok =
+        !svgAst.parseError &&
+        svgAst.tagName === "svg" &&
+        svgAst.viewBox === "0 0 900 480" &&
+        expBytes > 5000 &&
+        Boolean(expTxt && expTxt.includes(".svg")) &&
+        svgAst.dataTimeSec === exp.timeStr &&
+        svgAst.dataStage === exp.stage &&
+        svgAst.dataReducedMotion === String(exp.reducedMotion) &&
+        svgAst.peptideCount === exp.peptideCount &&
+        svgAst.ribTransform === uiRibTransform &&
+        svgAst.ribX === specJson.ribosomeX &&
+        Math.abs(specJson.ribosomeX - exp.ribosomeX) <= 0.1 &&
+        svgAst.hasBondsLayer === exp.layers.bonds &&
+        svgAst.hasVectorsLayer === exp.layers.vectors &&
+        svgAst.hasGridLayer === exp.layers.grid &&
+        Math.abs(specJson.timeSec - Number(exp.timeStr)) <= 0.01 &&
+        specJson.stage === exp.stage &&
+        specJson.peptideCount === exp.peptideCount &&
+        specJson.activeCodon?.code === exp.codon &&
+        specJson.reducedMotion === exp.reducedMotion &&
+        specJson.layers?.bonds === exp.layers.bonds &&
+        specJson.layers?.vectors === exp.layers.vectors &&
+        specJson.layers?.grid === exp.layers.grid &&
+        uiHudTime?.startsWith(`${exp.timeStr}s`) &&
+        uiHudStage === exp.stage;
+
+      return { ok, expBytes, svgFile: svgDl.suggestedFilename(), svgAst, specJson };
+    }
+
+    // 1) Mid-frame Docking (2.2s, all 3 layers active, reducedMotion=false)
+    await page.locator('[data-stage-bookmark="Docking"]').click();
+    const midExport = await captureAndVerifyExportPair({
+      timeStr: "2.2",
+      stage: "Docking",
+      peptideCount: 2,
+      codon: "UAC",
+      ribosomeX: 346,
+      layers: { bonds: true, vectors: true, grid: true },
+      reducedMotion: false,
+    });
+
+    // 2) Return to 8.0s, enable Reduced Motion + screenshot 03, then toggle bonds OFF & verify end-frame export
+    await page.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "8");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     await page.getByTestId("reduced-motion-btn").click();
     const redAttr = await page.locator("[data-reduced-motion]").first().getAttribute("data-reduced-motion");
     const playDisabled = await page.getByTestId("play-pause-btn").isDisabled();
     record("V-06", redAttr === "true", `data-reduced-motion=${redAttr}`);
     record("F-12", redAttr === "true" && playDisabled, `disabled=${playDisabled}`);
+
+    // Toggle bonds layer OFF before end-frame export & verify exported SVG omits bonds layer while keeping vectors+grid
+    await page.locator('[data-layer-toggle="bonds"]').click();
+    const endToggledExport = await captureAndVerifyExportPair({
+      timeStr: "8.0",
+      stage: "Termination",
+      peptideCount: 8,
+      codon: "UGA",
+      ribosomeX: 520,
+      layers: { bonds: false, vectors: true, grid: true },
+      reducedMotion: true,
+    });
+    // Restore bonds layer ON for clean visual showcase screenshot 03
+    await page.locator('[data-layer-toggle="bonds"]').click();
     await page.screenshot({ path: path.join(ssDir, "03_atp_hotspot_reduced_motion.png"), fullPage: false });
+
+    record(
+      "F-11",
+      midExport.ok && endToggledExport.ok,
+      `mid=${midExport.svgFile}(${midExport.expBytes}B,ok=${midExport.ok}), endToggled=${endToggledExport.svgFile}(${endToggledExport.expBytes}B,ok=${endToggledExport.ok})`,
+    );
+    record(
+      "Q-07",
+      midExport.ok && endToggledExport.ok,
+      `midCodon=${midExport.specJson.activeCodon?.code}(peps=${midExport.svgAst.peptideCount}), endCodon=${endToggledExport.specJson.activeCodon?.code}(bonds=${endToggledExport.svgAst.hasBondsLayer},reduced=${endToggledExport.svgAst.dataReducedMotion})`,
+    );
 
     // Mobile 390x844
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
