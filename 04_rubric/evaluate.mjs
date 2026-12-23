@@ -178,6 +178,29 @@ async function run() {
     await clockCtx.close();
 
     const wrapCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await wrapCtx.addInitScript(() => {
+      const chimes = [];
+      window.__audioChimes = chimes;
+      const OrigAC = window.AudioContext || window.webkitAudioContext;
+      if (!OrigAC) return;
+      window.AudioContext = class extends OrigAC {
+        createOscillator() {
+          const osc = super.createOscillator();
+          const origSet = osc.frequency.setValueAtTime.bind(osc.frequency);
+          osc.frequency.setValueAtTime = (val, t) => {
+            const svg = document.getElementById("main-luminabox-svg");
+            if (osc.type === "sine") {
+              chimes.push({
+                freqHz: Number(val.toFixed(2)),
+                svgTimeSec: svg ? Number(svg.getAttribute("data-time-sec")) : null,
+              });
+            }
+            return origSet(val, t);
+          };
+          return osc;
+        }
+      };
+    });
     const wrapPage = await wrapCtx.newPage();
     await wrapPage.clock.install({ time: 1000000 });
     await wrapPage.clock.pauseAt(1000000);
@@ -258,6 +281,52 @@ async function run() {
     await wrapPage.clock.runFor(500);
     const hsAt500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
     await wrapPage.getByTestId("play-pause-btn").click(); // pause
+
+    // #1178 Audio-Visual Beat Crossing Sync Audit:
+    // Case 1: Playing at 1.2s -> jump to HarmonicBloom (5.20s) -> advance +300ms to 5.50s:
+    //         Must NOT pre-chime at 5.20s, must NOT replay 4.90s G5 (783.99Hz), and MUST fire 5.30s C6 (1046.5Hz) ONCE.
+    // Case 2: Playing at 7.50s (past 7.45s C6) -> jump back to WindUp (0.00s) -> advance 1350ms to 1.35s:
+    //         Must fire ZERO stale chimes across [0.00s, 1.35s].
+    await wrapPage.evaluate(() => {
+      window.__audioChimes.length = 0;
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "1.2");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await wrapPage.getByTestId("play-pause-btn").click();
+    await wrapPage.clock.runFor(80);
+    await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
+    await wrapPage.locator('[data-stage-bookmark="HarmonicBloom"]').click();
+    const chimesImmediateAt520 = await wrapPage.evaluate(() => window.__audioChimes.length);
+    await wrapPage.clock.runFor(300);
+    const chimesBloom = await wrapPage.evaluate(() => [...window.__audioChimes]);
+    const bloomSyncOk =
+      chimesImmediateAt520 === 0 &&
+      chimesBloom.length === 1 &&
+      Math.abs(chimesBloom[0].freqHz - 1046.5) < 0.1 &&
+      chimesBloom[0].svgTimeSec >= 5.3 &&
+      chimesBloom[0].svgTimeSec <= 5.35;
+
+    // Case 2: 7.50s -> WindUp (0.00s) -> 1.35s
+    await wrapPage.getByTestId("play-pause-btn").click();
+    await wrapPage.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "7.5");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await wrapPage.getByTestId("play-pause-btn").click();
+    await wrapPage.clock.runFor(40);
+    await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
+    await wrapPage.locator('[data-stage-bookmark="WindUp"]').click();
+    await wrapPage.clock.runFor(1350);
+    const chimesAfterZeroJump = await wrapPage.evaluate(() => [...window.__audioChimes]);
+    const zeroJumpClean = chimesAfterZeroJump.length === 0;
+    await wrapPage.getByTestId("play-pause-btn").click();
+    console.log("AUDIO_SYNC_1178:", JSON.stringify({ chimesImmediateAt520, chimesBloom, chimesAfterZeroJump, bloomSyncOk, zeroJumpClean }));
 
     // Stage interval boundaries + inverse gear ratio check (F-05, F-14, Q-03, Q-04)
     const boundaryCases = [
@@ -484,7 +553,7 @@ async function run() {
     const playDisabled = await page.getByTestId("play-pause-btn").isDisabled();
     const audioDefaultOn = (await page.getByTestId("audio-toggle-btn").textContent())?.includes("开启");
     record("V-06", redAttr === "true", `data-reduced-motion=${redAttr}`);
-    record("F-12", redAttr === "true" && playDisabled && Boolean(audioDefaultOn), `disabled=${playDisabled}, audioDefaultOn=${audioDefaultOn}`);
+    record("F-12", redAttr === "true" && playDisabled && Boolean(audioDefaultOn) && bloomSyncOk && zeroJumpClean, `disabled=${playDisabled}, audioDefaultOn=${audioDefaultOn}, bloomSyncOk=${bloomSyncOk}, zeroJumpClean=${zeroJumpClean}`);
 
     await page.locator('[data-layer-toggle="acoustic"]').click();
     const exp800 = await captureAndVerifyExportPair(page, {

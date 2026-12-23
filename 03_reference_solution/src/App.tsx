@@ -267,8 +267,12 @@ export function App() {
   const [exportStatus, setExportStatus] = useState<string>("");
   const svgRef = useRef<SVGSVGElement | null>(null);
   const timeRef = useRef<number>(4.0);
+  const audioEnabledRef = useRef<boolean>(true);
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const lastPluckedNoteIdRef = useRef<number>(-1);
+
+  useEffect(() => {
+    audioEnabledRef.current = audioEnabled;
+  }, [audioEnabled]);
 
   const ensureAudioContext = (): AudioContext | null => {
     try {
@@ -288,18 +292,13 @@ export function App() {
   const jumpToTime = (nextSec: number, nextPlaying?: boolean) => {
     const clamped = Math.max(0, Math.min(DURATION, nextSec));
     timeRef.current = clamped;
-    lastPluckedNoteIdRef.current = -1;
     setTimeSec(clamped);
     setJumpEpoch((e) => e + 1);
     if (typeof nextPlaying === "boolean") {
       setPlaying(nextPlaying);
     }
-    if (audioEnabled) {
-      const ctx = ensureAudioContext();
-      if (ctx && (nextPlaying === true || (typeof nextPlaying === "undefined" && playing))) {
-        const nearNote = NOTES.find((n) => n.beatSec >= clamped && n.beatSec <= clamped + 0.35) ?? latestNote;
-        playMusicBoxChime(ctx, nearNote.freqHz);
-      }
+    if (audioEnabledRef.current) {
+      ensureAudioContext();
     }
   };
 
@@ -310,10 +309,24 @@ export function App() {
     const tick = (now: number) => {
       const dt = ((now - last) / 1000) * speed;
       last = now;
-      const raw = timeRef.current + dt;
+      const prev = timeRef.current;
+      const raw = prev + dt;
       const next = raw < DURATION ? raw : raw % DURATION;
       timeRef.current = next;
       setTimeSec(next);
+      if (audioEnabledRef.current && dt > 0) {
+        const crossed = NOTES.filter((n) =>
+          raw < DURATION
+            ? n.beatSec > prev && n.beatSec <= next
+            : n.beatSec > prev || n.beatSec <= next,
+        );
+        if (crossed.length > 0) {
+          const ctx = ensureAudioContext();
+          if (ctx) {
+            crossed.forEach((n) => playMusicBoxChime(ctx, n.freqHz));
+          }
+        }
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -344,28 +357,6 @@ export function App() {
     const passed = NOTES.filter((n) => timeSec >= n.beatSec);
     return passed.length > 0 ? passed[passed.length - 1] : NOTES[0];
   }, [timeSec]);
-
-  useEffect(() => {
-    if (!audioEnabled || !playing || reducedMotion) return;
-    const newest = activePluckedNotes[activePluckedNotes.length - 1];
-    if (newest && newest.id !== lastPluckedNoteIdRef.current) {
-      lastPluckedNoteIdRef.current = newest.id;
-      try {
-        if (!audioCtxRef.current) {
-          const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-          if (AudioCtor) audioCtxRef.current = new AudioCtor();
-        }
-        if (audioCtxRef.current && audioCtxRef.current.state === "suspended") {
-          void audioCtxRef.current.resume();
-        }
-        if (audioCtxRef.current) {
-          playMusicBoxChime(audioCtxRef.current, newest.freqHz);
-        }
-      } catch {
-        // Ignore blocked audio contexts safely
-      }
-    }
-  }, [activePluckedNotes, audioEnabled, playing, reducedMotion]);
 
   // Physics-coupled horological kinematics
   const windUpFactor = Math.min(1, timeSec / 1.4);
@@ -425,11 +416,8 @@ export function App() {
 
   const handleTogglePlay = () => {
     const next = !playing;
-    if (next && audioEnabled) {
-      const ctx = ensureAudioContext();
-      if (ctx) {
-        playMusicBoxChime(ctx, latestNote.freqHz);
-      }
+    if (next && audioEnabledRef.current) {
+      ensureAudioContext();
     }
     setPlaying(next);
   };
