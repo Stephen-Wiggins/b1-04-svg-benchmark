@@ -68,7 +68,7 @@
       "color": "#C2410C",
       "bgTint": "#FFF7ED",
       "defaultStageId": "WindUp",
-      "defaultTimeSec": 0.7
+      "defaultTimeSec": 0.0
     },
     "gears": {
       "title": "精密渐开线咬合齿轮组",
@@ -77,7 +77,7 @@
       "color": "#0284C7",
       "bgTint": "#F0F9FF",
       "defaultStageId": "GearCascade",
-      "defaultTimeSec": 2.2
+      "defaultTimeSec": 1.4
     },
     "musicbox": {
       "title": "乐谱滚筒与 12 音钢梳",
@@ -86,7 +86,7 @@
       "color": "#D97706",
       "bgTint": "#FFFBEB",
       "defaultStageId": "CombPluck",
-      "defaultTimeSec": 4.0
+      "defaultTimeSec": 3.0
     },
     "crane": {
       "title": "机械千纸鹤与琉璃星穹",
@@ -95,7 +95,7 @@
       "color": "#0D9488",
       "bgTint": "#F0FDFA",
       "defaultStageId": "HarmonicBloom",
-      "defaultTimeSec": 6.0
+      "defaultTimeSec": 5.2
     }
   }
 }

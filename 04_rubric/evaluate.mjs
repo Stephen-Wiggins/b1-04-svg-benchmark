@@ -250,7 +250,7 @@ async function run() {
     await wrapPage.clock.runFor(500);
     const stageAt500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
 
-    // Still playing! Now click hotspot gears (2.2s) -> check pre, frame0, +500ms -> 2.7s!
+    // Still playing! Now click hotspot gears (1.4s) -> check pre, frame0, +500ms -> 1.9s!
     const hsPreSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
     await wrapPage.locator('[data-hotspot-btn="gears"]').click();
     const hsAt0 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
@@ -308,19 +308,19 @@ async function run() {
 
     const liveBookmarkOk =
       Math.abs(stagePreSec - 1.3) < 0.15 &&
-      Math.abs(stageAt0 - 6.0) <= 0.05 &&
-      Math.abs(stageAt500 - 6.5) <= 0.15 &&
+      Math.abs(stageAt0 - 5.2) <= 0.05 &&
+      Math.abs(stageAt500 - 5.7) <= 0.15 &&
       stageBtnAfterBookmark === "暂停播放";
 
     const liveHotspotOk =
-      Math.abs(hsPreSec - 6.5) <= 0.15 &&
-      Math.abs(hsAt0 - 2.2) <= 0.05 &&
-      Math.abs(hsAt500 - 2.7) <= 0.15 &&
+      Math.abs(hsPreSec - 5.7) <= 0.15 &&
+      Math.abs(hsAt0 - 1.4) <= 0.05 &&
+      Math.abs(hsAt500 - 1.9) <= 0.15 &&
       hsBtnAfter === "暂停播放";
 
     record("F-05", windStage === "WindUp" && cadStage === "Cadence" && boundariesOk && liveBookmarkOk, `${windStage}->${cadStage}, boundariesOk=${boundariesOk}, liveSwitch=${stagePreSec}->${stageAt0}->${stageAt500}(play=${liveBookmarkOk})`);
     record("Q-03", windStage === "WindUp" && windNotes === "0 / 16", `${windStage}/${windNotes}`);
-    record("Q-04", cadStage === "Cadence" && cadNotes === "15 / 16", `${cadStage}/${cadNotes}`);
+    record("Q-04", cadStage === "Cadence" && cadNotes === "14 / 16", `${cadStage}/${cadNotes}`);
     record("F-14", gearRatioOk, `48T:${a48W.toFixed(1)}->${a48C.toFixed(1)}, 16T:${a16C.toFixed(1)}, 32T:${a32C.toFixed(1)}`);
 
     // Switch to HarmonicBloom (6.0s) via crane hotspot click for screenshot 02
@@ -482,9 +482,9 @@ async function run() {
     await page.getByTestId("reduced-motion-btn").click();
     const redAttr = await page.locator("[data-reduced-motion]").first().getAttribute("data-reduced-motion");
     const playDisabled = await page.getByTestId("play-pause-btn").isDisabled();
-    const audioDefaultOff = (await page.getByTestId("audio-toggle-btn").textContent())?.includes("静音");
+    const audioDefaultOn = (await page.getByTestId("audio-toggle-btn").textContent())?.includes("开启");
     record("V-06", redAttr === "true", `data-reduced-motion=${redAttr}`);
-    record("F-12", redAttr === "true" && playDisabled && Boolean(audioDefaultOff), `disabled=${playDisabled}, audioMuted=${audioDefaultOff}`);
+    record("F-12", redAttr === "true" && playDisabled && Boolean(audioDefaultOn), `disabled=${playDisabled}, audioDefaultOn=${audioDefaultOn}`);
 
     await page.locator('[data-layer-toggle="acoustic"]').click();
     const exp800 = await captureAndVerifyExportPair(page, {

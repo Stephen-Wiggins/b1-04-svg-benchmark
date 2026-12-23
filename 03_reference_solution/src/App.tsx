@@ -255,7 +255,8 @@ export function App() {
   const [showAcoustic, setShowAcoustic] = useState<boolean>(true);
   const [showTorque, setShowTorque] = useState<boolean>(true);
   const [showRuler, setShowRuler] = useState<boolean>(true);
-  const [audioEnabled, setAudioEnabled] = useState<boolean>(false);
+  const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
+  const [jumpEpoch, setJumpEpoch] = useState<number>(0);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
     try {
       return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -265,8 +266,42 @@ export function App() {
   });
   const [exportStatus, setExportStatus] = useState<string>("");
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const timeRef = useRef<number>(4.0);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const lastPluckedNoteIdRef = useRef<number>(-1);
+
+  const ensureAudioContext = (): AudioContext | null => {
+    try {
+      if (!audioCtxRef.current) {
+        const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtor) audioCtxRef.current = new AudioCtor();
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state === "suspended") {
+        void audioCtxRef.current.resume();
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  };
+
+  const jumpToTime = (nextSec: number, nextPlaying?: boolean) => {
+    const clamped = Math.max(0, Math.min(DURATION, nextSec));
+    timeRef.current = clamped;
+    lastPluckedNoteIdRef.current = -1;
+    setTimeSec(clamped);
+    setJumpEpoch((e) => e + 1);
+    if (typeof nextPlaying === "boolean") {
+      setPlaying(nextPlaying);
+    }
+    if (audioEnabled) {
+      const ctx = ensureAudioContext();
+      if (ctx && (nextPlaying === true || (typeof nextPlaying === "undefined" && playing))) {
+        const nearNote = NOTES.find((n) => n.beatSec >= clamped && n.beatSec <= clamped + 0.35) ?? latestNote;
+        playMusicBoxChime(ctx, nearNote.freqHz);
+      }
+    }
+  };
 
   useEffect(() => {
     if (!playing || reducedMotion) return;
@@ -275,15 +310,15 @@ export function App() {
     const tick = (now: number) => {
       const dt = ((now - last) / 1000) * speed;
       last = now;
-      setTimeSec((prev) => {
-        const raw = prev + dt;
-        return raw < DURATION ? raw : raw % DURATION;
-      });
+      const raw = timeRef.current + dt;
+      const next = raw < DURATION ? raw : raw % DURATION;
+      timeRef.current = next;
+      setTimeSec(next);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, speed, reducedMotion]);
+  }, [playing, speed, reducedMotion, jumpEpoch]);
 
   const progress = Math.min(1, Math.max(0, timeSec / DURATION));
   const currentStage = useMemo(() => {
@@ -383,9 +418,20 @@ export function App() {
     if (syncHotspotStage) {
       const targetSec = HOTSPOT_INFO[hid]?.defaultTimeSec;
       if (typeof targetSec === "number") {
-        setTimeSec(targetSec);
+        jumpToTime(targetSec);
       }
     }
+  };
+
+  const handleTogglePlay = () => {
+    const next = !playing;
+    if (next && audioEnabled) {
+      const ctx = ensureAudioContext();
+      if (ctx) {
+        playMusicBoxChime(ctx, latestNote.freqHz);
+      }
+    }
+    setPlaying(next);
   };
 
   const handleToggleReducedMotion = () => {
@@ -400,17 +446,9 @@ export function App() {
     setAudioEnabled((prev) => {
       const next = !prev;
       if (next) {
-        try {
-          if (!audioCtxRef.current) {
-            const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-            if (AudioCtor) audioCtxRef.current = new AudioCtor();
-          }
-          if (audioCtxRef.current) {
-            void audioCtxRef.current.resume();
-            playMusicBoxChime(audioCtxRef.current, latestNote.freqHz);
-          }
-        } catch {
-          // ignore
+        const ctx = ensureAudioContext();
+        if (ctx) {
+          playMusicBoxChime(ctx, latestNote.freqHz);
         }
       }
       return next;
@@ -760,8 +798,14 @@ export function App() {
                 <circle cx="477" cy="60" r="2.6" fill="#FFFFFF" opacity="0.7" />
               </g>
 
-              {/* True 2.5D Extruded Walnut Music-Box Cabinet (Top Deck Plane + Cutaway Front Wall) */}
+              {/* True 2.5D Extruded Walnut Music-Box Cabinet (Top Deck Plane + Cutaway Front Wall + Brass Feet) */}
               <g id="cabinet-shell">
+                {/* 4 Chamfered Brass Feet elevating cabinet above shadow */}
+                {[98, 224, 736, 862].map((fx) => (
+                  <g key={fx}>
+                    <polygon points={`${fx - 12},515 ${fx + 12},515 ${fx + 8},524 ${fx - 8},524`} fill="url(#brassMetalGrad)" stroke="#78350F" strokeWidth="0.9" />
+                  </g>
+                ))}
                 {/* 2.5D Perspective Top Deck Surface receding backward */}
                 <polygon points="108,300 852,300 894,342 66,342" fill="url(#walnutDeckGrad)" stroke="#B45309" strokeWidth="2.2" />
                 {/* Mitered Brass Trim Inlay on Top Deck */}
@@ -955,8 +999,9 @@ export function App() {
                   );
                 })}
 
-                {/* Machined Gunmetal Steel Comb Bedplate + 4 Chamfered Blued Screws */}
+                {/* Machined Gunmetal Steel Comb Bedplate + Brass Pressure Bar + 4 Chamfered Blued Screws */}
                 <rect x="558" y="472" width="156" height="19" rx="4" fill="url(#steelBevelGrad)" stroke="#CBD5E1" strokeWidth="1" filter="url(#partShadow)" />
+                <rect x="562" y="468" width="148" height="4.5" rx="2" fill="url(#brassMetalGrad)" />
                 <ChamferScrew x={566} y={481.5} r={2.6} />
                 <ChamferScrew x={614} y={481.5} r={2.6} slotDeg={80} />
                 <ChamferScrew x={662} y={481.5} r={2.6} slotDeg={120} />
@@ -1038,8 +1083,10 @@ export function App() {
                 {/* Cast Shadow onto Lower Turntable */}
                 <ellipse cx="0" cy={60 + pedestalLift} rx="42" ry="6.5" fill="#000000" opacity="0.45" />
 
-                {/* Fluted Telescopic 2.5D Brass Pedestal Column */}
+                {/* Fluted Telescopic 2.5D Brass Pedestal Column + Articulated Wing Actuation Push-Rods */}
                 <rect x="-11" y="18" width="22" height={42 + pedestalLift} rx="4" fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="0.9" />
+                <line x1="-8" y1="22" x2="-16" y2={-6 - Math.sin((craneWingDeg * Math.PI) / 180) * 14} stroke="#CBD5E1" strokeWidth="2.2" strokeLinecap="round" />
+                <line x1="8" y1="22" x2="14" y2={-6 - Math.sin((craneWingDeg * Math.PI) / 180) * 10} stroke="#CBD5E1" strokeWidth="2.2" strokeLinecap="round" />
                 <line x1="-4" y1="20" x2="-4" y2={58 + pedestalLift} stroke="#78350F" strokeWidth="1.2" opacity="0.6" />
                 <line x1="4" y1="20" x2="4" y2={58 + pedestalLift} stroke="#FEF9C3" strokeWidth="1.2" opacity="0.55" />
                 <ellipse cx="0" cy="18" rx="34" ry="8" fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="1.2" />
@@ -1158,7 +1205,7 @@ export function App() {
                   data-testid="play-pause-btn"
                   className="btn primary"
                   disabled={reducedMotion}
-                  onClick={() => setPlaying((p) => !p)}
+                  onClick={handleTogglePlay}
                 >
                   {playing ? "暂停播放" : "播放动画"}
                 </button>
@@ -1166,10 +1213,7 @@ export function App() {
                   type="button"
                   data-testid="reset-btn"
                   className="btn"
-                  onClick={() => {
-                    setPlaying(false);
-                    setTimeSec(0);
-                  }}
+                  onClick={() => jumpToTime(0, false)}
                 >
                   重置 0.0s
                 </button>
@@ -1199,10 +1243,7 @@ export function App() {
               max={DURATION}
               step={0.1}
               value={timeSec}
-              onChange={(e) => {
-                setPlaying(false);
-                setTimeSec(Number(e.target.value));
-              }}
+              onChange={(e) => jumpToTime(Number(e.target.value), false)}
               style={{ width: "100%", accentColor: "#2563EB", marginBottom: 10 }}
             />
 
@@ -1213,7 +1254,7 @@ export function App() {
                   type="button"
                   data-stage-bookmark={st.id}
                   className={`btn ${currentStage.id === st.id ? "active" : ""}`}
-                  onClick={() => setTimeSec(st.bookmarkSec)}
+                  onClick={() => jumpToTime(st.bookmarkSec)}
                 >
                   <div>{st.labelZh}</div>
                   <div style={{ fontSize: 10, opacity: 0.85 }}>{st.id} ({st.bookmarkSec}s)</div>
