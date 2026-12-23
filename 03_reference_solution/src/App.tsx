@@ -15,7 +15,7 @@ const HOTSPOT_INFO: Record<HotspotId, { title: string; titleEn: string; role: st
     title: "核糖体大小亚基核心",
     titleEn: "Ribosome Core Subunits",
     role: "提供 A/P/E 三位点精密催化腔体，按关键帧周期平滑上下夹合完成肽键催化。",
-    metric: "组装复合体：70S/80S · 脉冲响应光环",
+    metric: "组装复合体：80S (60S+40S) · 脉冲响应光环",
     color: "#0D9488",
   },
   trna: {
@@ -45,16 +45,16 @@ const CODING_CODONS = [
   { code: "CAG", aa: "Gln", color: "#3B82F6" },
 ];
 
-const STOP_CODON = { code: "UGA", aa: "RF1", color: "#F59E0B" };
+const STOP_CODON = { code: "UGA", aa: "eRF1", color: "#F59E0B" };
 const MRNA_TRACK = [...CODING_CODONS, STOP_CODON];
 
 const STAGE_SUMMARIES: Record<string, { zh: string; sites: { e: string; p: string; a: string } }> = {
   Initiation: {
     zh: "40S 亚基识别 5′ 端帽子与 AUG 起始密码子，60S 亚基合拢建立完整翻译腔。",
-    sites: { e: "空置", p: "fMet-tRNA", a: "待位" },
+    sites: { e: "空置", p: "Met-tRNAi", a: "待位" },
   },
   Docking: {
-    zh: "氨酰-tRNA 在 EF-Tu·GTP 引导下精确校验反密码子并停靠进入 A 位点。",
+    zh: "氨酰-tRNA 在真核延伸因子 eEF1A·GTP 引导下精确校验反密码子并停靠进入 A 位点。",
     sites: { e: "空置", p: "肽酰基链", a: "氨酰-tRNA" },
   },
   PeptideBond: {
@@ -62,12 +62,12 @@ const STAGE_SUMMARIES: Record<string, { zh: string; sites: { e: string; p: strin
     sites: { e: "准备释放", p: "转肽转移", a: "延伸肽链" },
   },
   Translocation: {
-    zh: "EF-G 水解 GTP 驱动核糖体沿 mRNA 5′→3′ 精确移位 3 个核苷酸。",
+    zh: "eEF2 水解 GTP 驱动核糖体沿 mRNA 5′→3′ 精确移位 3 个核苷酸。",
     sites: { e: "脱酰离开", p: "肽酰-tRNA", a: "开放可读" },
   },
   Termination: {
-    zh: "释放因子识别 UGA 终止密码子，完整多肽链经出口通道释放并解离复合物。",
-    sites: { e: "清空", p: "链释放", a: "RF1/RF2" },
+    zh: "真核释放因子 eRF1 识别 UGA 终止密码子，完整多肽链经出口通道释放并解离复合物。",
+    sites: { e: "清空", p: "链释放", a: "eRF1" },
   },
 };
 
@@ -310,11 +310,11 @@ export function App() {
 
               {/* Top telemetry bar inside SVG */}
               <g>
-                <rect x="616" y="16" width="260" height="30" rx="15" fill="#0F1E36" stroke="#1E3A5F" strokeWidth="1" />
-                <circle cx="634" cy="31" r="5" fill={activeCodon.color} />
-                <text x="648" y="36" fill="#E2E8F0" fontFamily="monospace" fontSize="12.5" fontWeight="700">
+                <rect x="608" y="16" width="268" height="30" rx="15" fill="#0F1E36" stroke="#1E3A5F" strokeWidth="1" />
+                <circle cx="626" cy="31" r="5" fill={activeCodon.color} />
+                <text x="640" y="36" fill="#E2E8F0" fontFamily="monospace" fontSize="12.5" fontWeight="700">
                   {isTermination
-                    ? "SIGNAL UGA → RF1 STOP"
+                    ? "SIGNAL UGA → eRF1 STOP"
                     : `CODON ${activeCodon.code} → ${activeCodon.aa.toUpperCase()}`}
                 </text>
               </g>
@@ -536,19 +536,19 @@ export function App() {
                 )}
               </g>
 
-              {/* Separate Release Factor Marker during Termination (never counted as a peptide bead) */}
+              {/* Separate Eukaryotic Release Factor eRF1 Marker during Termination (never counted as a peptide bead) */}
               {isTermination && (
-                <g data-termination-marker="rf1" transform={`translate(${ribosomeX + 144}, 226)`}>
+                <g data-termination-marker="erf1" transform={`translate(${ribosomeX + 144}, 226)`}>
                   <polygon
-                    points="0,-16 18,0 0,16 -18,0"
+                    points="0,-17 22,0 0,17 -22,0"
                     fill="#78350F"
                     stroke="#FBBF24"
                     strokeWidth="2"
                   />
-                  <text x="0" y="4" textAnchor="middle" fill="#FEF3C7" fontFamily="monospace" fontSize="10" fontWeight="800">
-                    RF1
+                  <text x="0" y="3.5" textAnchor="middle" fill="#FEF3C7" fontFamily="monospace" fontSize="9.5" fontWeight="800">
+                    eRF1
                   </text>
-                  <text x="0" y="29" textAnchor="middle" fill="#FCD34D" fontFamily="monospace" fontSize="9.5" fontWeight="700">
+                  <text x="0" y="30" textAnchor="middle" fill="#FCD34D" fontFamily="monospace" fontSize="9.5" fontWeight="700">
                     STOP SIGNAL
                   </text>
                 </g>

@@ -283,11 +283,22 @@ async function run() {
     const maxPeps = await page.locator("[data-peptide-node]").count();
     const maxProg = await page.getByTestId("hud-progress").textContent();
     const maxPeptideLabels = await page.locator("#peptide-chain text").allTextContents();
-    const hasRf1At8 = (await page.locator('[data-termination-marker="rf1"]').count()) === 1;
+    const hasErf1At8 = (await page.locator('[data-termination-marker="erf1"]').count()) === 1;
+    const erf1Text = await page.locator('[data-termination-marker="erf1"]').textContent();
+    const topSignalText = await page.locator("#main-biosynth-svg text").first().textContent();
     const allRealAminoAcids = maxPeptideLabels.length === 8 && !maxPeptideLabels.includes("Stop") && maxPeptideLabels[7] === "Gln";
     record("F-04", maxProg === "100%", `maxProg=${maxProg}`);
     record("F-13", maxPeps === 8 && peptideCircles4s === 4, `4s=${peptideCircles4s}, 8s=${maxPeps}`);
-    record("Q-05", maxPeps === 8 && maxProg === "100%" && allRealAminoAcids && hasRf1At8, `peps=${maxPeps}, amino=${maxPeptideLabels.join(",")}, rf1=${hasRf1At8}, prog=${maxProg}`);
+    record(
+      "Q-05",
+      maxPeps === 8 &&
+        maxProg === "100%" &&
+        allRealAminoAcids &&
+        hasErf1At8 &&
+        Boolean(erf1Text?.includes("eRF1")) &&
+        Boolean(topSignalText?.includes("UGA → eRF1")),
+      `peps=${maxPeps}, amino=${maxPeptideLabels.join(",")}, erf1=${hasErf1At8}, pill=${topSignalText}, prog=${maxProg}`,
+    );
 
     // Click SVG hotspots (tRNA + ATP + mRNA + Ribosome) + inspector button (F-06, F-07)
     await page.locator('#main-biosynth-svg [data-hotspot="trna"]').click();
@@ -353,7 +364,9 @@ async function run() {
           hasBondsLayer: Boolean(svg.querySelector('[data-svg-layer="bonds"]')),
           hasVectorsLayer: Boolean(svg.querySelector('[data-svg-layer="vectors"]')),
           hasGridLayer: Boolean(svg.querySelector('[data-svg-layer="grid"]')),
-          hasRf1Marker: Boolean(svg.querySelector('[data-termination-marker="rf1"]')),
+          hasErf1Marker: Boolean(svg.querySelector('[data-termination-marker="erf1"]')),
+          erf1MarkerText: svg.querySelector('[data-termination-marker="erf1"]')?.textContent || "",
+          topPillText: svg.querySelector("text")?.textContent || "",
         };
       }, svgContent);
 
@@ -373,7 +386,8 @@ async function run() {
         svgAst.dataStage === exp.stage &&
         svgAst.dataReducedMotion === String(exp.reducedMotion) &&
         svgAst.peptideCount === exp.peptideCount &&
-        svgAst.hasRf1Marker === isTerm &&
+        svgAst.hasErf1Marker === isTerm &&
+        (!isTerm || (svgAst.erf1MarkerText.includes("eRF1") && svgAst.topPillText.includes("UGA → eRF1") && specJson.activeCodon?.aa === "eRF1")) &&
         svgAst.ribTransform === uiRibTransform &&
         svgAst.ribX === specJson.ribosomeX &&
         Math.abs(specJson.ribosomeX - exp.ribosomeX) <= 0.2 &&
