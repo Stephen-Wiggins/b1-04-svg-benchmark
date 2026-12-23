@@ -119,7 +119,17 @@ async function run() {
     const inspBorderInit = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
 
     record("V-02", Boolean(hudTime && hudLayers), `${hudTime}/${hudLayers}`);
-    record("V-03", (await page.locator("#main-biosynth-svg").count()) === 1, "main SVG present");
+    const noSvgOverlap = await page.evaluate(() => {
+      const svg = document.getElementById("main-biosynth-svg");
+      if (!svg) return false;
+      const texts = Array.from(svg.querySelectorAll("text"));
+      const r60 = texts.find((t) => (t.textContent || "").includes("RIBOSOME 60S"))?.getBoundingClientRect();
+      const r40 = texts.find((t) => (t.textContent || "").includes("40S DECODING"))?.getBoundingClientRect();
+      const trna = texts.find((t) => (t.textContent || "").trim() === "tRNA")?.getBoundingClientRect();
+      const hits = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      return Boolean(r60 && r40 && trna && !hits(r60, trna) && !hits(r40, r60));
+    });
+    record("V-03", (await page.locator("#main-biosynth-svg").count()) === 1 && noSvgOverlap, `svgPresent=true, noLabelOverlap=${noSvgOverlap}`);
     record("V-04", peptideCircles4s === 4, `peptideCircles4s=${peptideCircles4s}`);
     record("V-05", hasHotspotPulse, `pulse=${hasHotspotPulse}`);
     record("V-08", inspBorderInit.includes("13, 148, 136"), `inspectorBorder=${inspBorderInit}`);
@@ -132,18 +142,29 @@ async function run() {
     );
     await page.screenshot({ path: path.join(ssDir, "01_svg_stage_4s.png"), fullPage: false });
 
-    // Play / Pause / Reset / Speed (F-01, F-02, F-03)
-    await page.getByTestId("play-pause-btn").click();
-    await wait(350);
-    const timeAfterPlay = await page.getByTestId("hud-time").textContent();
-    await page.getByTestId("play-pause-btn").click();
-    await page.locator('[data-speed-btn="2"]').click();
-    const speed2Active = await page.locator('[data-speed-btn="2"]').evaluate((el) => el.classList.contains("active"));
-    await page.getByTestId("reset-btn").click();
-    const timeAfterReset = await page.getByTestId("hud-time").textContent();
-    record("F-01", timeAfterPlay !== "4.0s / 8.0s", `afterPlay=${timeAfterPlay}`);
+    // Play / Pause / Reset / Speed with deterministic Playwright clock calibration (F-01, F-02, F-03)
+    const clockCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const clockPage = await clockCtx.newPage();
+    await clockPage.clock.install();
+    await clockPage.goto(baseUrl, { waitUntil: "networkidle" });
+    await clockPage.getByTestId("play-pause-btn").click();
+    await clockPage.clock.runFor(600);
+    const time1x = await clockPage.getByTestId("hud-time").textContent();
+    await clockPage.getByTestId("play-pause-btn").click();
+    await clockPage.getByTestId("reset-btn").click();
+    const timeAfterReset = await clockPage.getByTestId("hud-time").textContent();
+    await clockPage.locator('[data-speed-btn="2"]').click();
+    const speed2Active = await clockPage.locator('[data-speed-btn="2"]').evaluate((el) => el.classList.contains("active"));
+    await clockPage.getByTestId("play-pause-btn").click();
+    await clockPage.clock.runFor(600);
+    const time2x = await clockPage.getByTestId("hud-time").textContent();
+    await clockCtx.close();
+
+    const t1 = parseFloat((time1x || "0").split("s")[0]);
+    const t2 = parseFloat((time2x || "0").split("s")[0]);
+    record("F-01", Math.abs(t1 - 4.6) <= 0.15, `clock1x600ms=${time1x}`);
     record("F-02", timeAfterReset === "0.0s / 8.0s", `afterReset=${timeAfterReset}`);
-    record("F-03", speed2Active, `speed2Active=${speed2Active}`);
+    record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15, `speed2Active=${speed2Active}, clock2x600ms=${time2x}`);
 
     // Stage bookmarks + monotonic ribosome shift (F-05, Q-03, Q-04, F-14)
     await page.locator('[data-stage-bookmark="Initiation"]').click();
@@ -206,7 +227,7 @@ async function run() {
     await page.locator('[data-layer-toggle="vectors"]').click();
     await page.locator('[data-layer-toggle="grid"]').click();
 
-    // Real SVG download capture & payload inspection (F-11, Q-07)
+    // Real SVG & JSON spec download capture + payload inspection (F-11, Q-07)
     const [svgDl] = await Promise.all([
       page.waitForEvent("download"),
       page.getByTestId("export-svg-btn").click(),
@@ -214,9 +235,16 @@ async function run() {
     const svgContent = fs.readFileSync(await svgDl.path(), "utf-8");
     const expTxt = await page.getByTestId("export-svg-status").textContent();
     const expBytes = Buffer.byteLength(svgContent, "utf-8");
-    const svgValid = svgContent.includes("<svg") && svgContent.includes("STAGE=TERMINATION") && expBytes > 1500;
-    record("F-11", svgValid && Boolean(expTxt && expTxt.includes(".svg")), `filename=${svgDl.suggestedFilename()}, bytes=${expBytes}`);
-    record("Q-07", svgValid, `expBytes=${expBytes}, hasStage=${svgContent.includes("STAGE=TERMINATION")}`);
+    const svgValid = svgContent.includes("<svg") && svgContent.includes("STAGE=TERMINATION") && expBytes > 5000;
+
+    const [specDl] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByTestId("export-spec-btn").click(),
+    ]);
+    const specJson = JSON.parse(fs.readFileSync(await specDl.path(), "utf-8"));
+    const specValid = specJson.stage === "Termination" && specJson.peptideCount === 8 && specJson.activeCodon?.code === "UGA" && specJson.ribosomeX === 520;
+    record("F-11", svgValid && specValid && Boolean(expTxt && expTxt.includes(".svg")), `svg=${svgDl.suggestedFilename()} (${expBytes}B), jsonStage=${specJson.stage}`);
+    record("Q-07", svgValid && specValid, `expBytes=${expBytes}, hasStage=${svgContent.includes("STAGE=TERMINATION")}, specCodon=${specJson.activeCodon?.code}`);
 
     // Reduced Motion mode (V-06, F-12)
     await page.getByTestId("reduced-motion-btn").click();

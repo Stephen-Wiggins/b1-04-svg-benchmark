@@ -26,7 +26,7 @@ npm run build
 npm run preview   # http://127.0.0.1:4175
 ```
 
-运行 36 项无头浏览器自动化评测：
+运行 36 项无头浏览器自动化评测（需位于 `03_reference_solution` 目录下执行）：
 ```bash
-node 04_rubric/evaluate.mjs
+node ../04_rubric/evaluate.mjs
 ```

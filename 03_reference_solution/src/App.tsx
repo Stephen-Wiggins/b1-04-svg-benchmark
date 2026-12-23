@@ -97,7 +97,7 @@ export function App() {
       last = now;
       setTimeSec((prev) => {
         const nxt = prev + dt;
-        return nxt >= DURATION ? 0 : Number(nxt.toFixed(2));
+        return nxt >= DURATION ? 0 : nxt;
       });
       raf = requestAnimationFrame(tick);
     };
@@ -130,8 +130,8 @@ export function App() {
 
   const peptidePoints = useMemo(() => {
     return Array.from({ length: peptideCount }, (_, idx) => {
-      const px = ribosomeX - 24 - idx * 26;
-      const py = 186 - idx * 16 + Math.sin(idx * 1.15 + progress * 4) * 11;
+      const px = ribosomeX - 38 - idx * 24;
+      const py = 160 - idx * 14 + Math.sin(idx * 1.15 + progress * 4) * 9;
       return { idx, px, py, codon: CODONS[idx % CODONS.length] };
     });
   }, [peptideCount, ribosomeX, progress]);
