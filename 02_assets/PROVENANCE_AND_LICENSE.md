@@ -1,10 +1,8 @@
-# 输入素材来源与授权声明（Provenance & AI Training License）
+# Provenance, Rights & License Notice (`02_assets/`)
 
-本仓库 `02_assets/` 中全部动画分镜图、时间线阶段配置及色彩令牌均属从零创作的 100% 原创矢量资产，**明确授权用于 AI 模型训练、评测基准构建及衍生改写加工**。
+All design tokens, original musical arrangement score, storyboard blueprint, icons, and documentation in `02_assets/` and `03_reference_solution/` are **100% originally authored** for the **Lumina Box — Celestial Clockwork Music-Box & Brass Crane Theatre** Visual Coding benchmark (`S-B1-04`).
 
-| 文件路径 | 内容类别 | 来源与创作方式 | 适用协议 | AI 训练与改写授权 | 隐私与版权说明 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `02_assets/tokens.json` | 色彩令牌与 5 阶段时间线定义 | 原创脚本与数据结构 | CC0-1.0 Universal | 允许且明确授权 | 零第三方依赖 |
-| `02_assets/translation_sequence.json` | 真核 80S 密码子序列、热点机理与阶段动力学数据 | 原创合成生物学数据集 | CC0-1.0 Universal | 允许且明确授权 | 无真实生产或隐私数据 |
-| `02_assets/diagrams/storyboard.svg` | SVG 舞台与 5 阶段分镜线框图 | 纯手工 SVG 几何代码 | CC0-1.0 Universal | 允许且明确授权 | 无第三方受版权保护图形 |
-| `03_reference_solution/` | React 19 + TS + SVG 动画引擎与交互面板 | 原创代码编写 | MIT License | 允许且明确授权 | 无外部图片或真实生产数据 |
+## Rights & AI Training Compliance
+- **License**: Dual-licensed under **CC0-1.0 (Public Domain Dedication)** for input assets/music data (`tokens.json`, `music_score.json`, `diagrams/storyboard.svg`) and **MIT** for reference code (`03_reference_solution/`).
+- **Explicit Permissions**: Grants full rights for AI model training, benchmark evaluation, redistribution, modification, and derivative adaptations without restriction.
+- **No Sensitive or Third-Party Proprietary Content**: Contains zero customer production data, zero credentials, zero PII, and zero unlicensed audio or stock imagery (all chimes are procedurally synthesized in-browser via Web Audio API oscillators).

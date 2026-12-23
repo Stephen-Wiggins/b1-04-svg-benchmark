@@ -1,0 +1,101 @@
+{
+  "compositionTitle": "Celestial Waltz No. 8 (Original Clockwork Arrangement)",
+  "gearTrain": {
+    "driverTeeth": 48,
+    "idlerTeeth": 16,
+    "cylinderGearTeeth": 32,
+    "beatsPerLoop": 28
+  },
+  "combTines": [
+    { "index": 0, "note": "C5", "freqHz": 523.25 },
+    { "index": 1, "note": "D5", "freqHz": 587.33 },
+    { "index": 2, "note": "E5", "freqHz": 659.25 },
+    { "index": 3, "note": "G5", "freqHz": 783.99 },
+    { "index": 4, "note": "A5", "freqHz": 880.0 },
+    { "index": 5, "note": "B5", "freqHz": 987.77 },
+    { "index": 6, "note": "C6", "freqHz": 1046.5 },
+    { "index": 7, "note": "D6", "freqHz": 1174.66 },
+    { "index": 8, "note": "E6", "freqHz": 1318.51 },
+    { "index": 9, "note": "G6", "freqHz": 1567.98 },
+    { "index": 10, "note": "A6", "freqHz": 1760.0 },
+    { "index": 11, "note": "C7", "freqHz": 2093.0 }
+  ],
+  "notes": [
+    { "id": 1, "beatSec": 1.55, "tineIndex": 0, "note": "C5", "freqHz": 523.25, "motif": "苏醒引子" },
+    { "id": 2, "beatSec": 1.95, "tineIndex": 2, "note": "E5", "freqHz": 659.25, "motif": "苏醒引子" },
+    { "id": 3, "beatSec": 2.35, "tineIndex": 3, "note": "G5", "freqHz": 783.99, "motif": "底座升起" },
+    { "id": 4, "beatSec": 2.75, "tineIndex": 6, "note": "C6", "freqHz": 1046.5, "motif": "底座升起" },
+    { "id": 5, "beatSec": 3.15, "tineIndex": 4, "note": "A5", "freqHz": 880.0, "motif": "音梳连奏" },
+    { "id": 6, "beatSec": 3.5, "tineIndex": 6, "note": "C6", "freqHz": 1046.5, "motif": "音梳连奏" },
+    { "id": 7, "beatSec": 3.85, "tineIndex": 7, "note": "D6", "freqHz": 1174.66, "motif": "音梳连奏" },
+    { "id": 8, "beatSec": 4.2, "tineIndex": 8, "note": "E6", "freqHz": 1318.51, "motif": "音梳连奏" },
+    { "id": 9, "beatSec": 4.55, "tineIndex": 5, "note": "B5", "freqHz": 987.77, "motif": "和声上行" },
+    { "id": 10, "beatSec": 4.9, "tineIndex": 3, "note": "G5", "freqHz": 783.99, "motif": "和声上行" },
+    { "id": 11, "beatSec": 5.3, "tineIndex": 6, "note": "C6", "freqHz": 1046.5, "motif": "华彩共鸣" },
+    { "id": 12, "beatSec": 5.65, "tineIndex": 8, "note": "E6", "freqHz": 1318.51, "motif": "华彩共鸣" },
+    { "id": 13, "beatSec": 6.0, "tineIndex": 9, "note": "G6", "freqHz": 1567.98, "motif": "华彩共鸣" },
+    { "id": 14, "beatSec": 6.4, "tineIndex": 11, "note": "C7", "freqHz": 2093.0, "motif": "星曜顶峰" },
+    { "id": 15, "beatSec": 6.95, "tineIndex": 8, "note": "E6", "freqHz": 1318.51, "motif": "尾声落定" },
+    { "id": 16, "beatSec": 7.45, "tineIndex": 6, "note": "C6", "freqHz": 1046.5, "motif": "尾声落定" }
+  ],
+  "stageDetails": {
+    "WindUp": {
+      "story": "一、旋钥蓄力：红铜发条逐步盘紧，棘爪咔哒咬合储能，千纸鹤静伏等待启幕。",
+      "mech": { "barrel": "发条收紧蓄能", "gear": "棘轮单向锁止", "crane": "翼片收拢待命" }
+    },
+    "GearCascade": {
+      "story": "二、齿轮联动：擒纵摆轮解锁节奏，48齿→16齿→32齿逐级咬合旋转并顶升中央舞台。",
+      "mech": { "barrel": "稳定输出扭矩", "gear": "3:1 加速传动中", "crane": "转盘顶柱抬升" }
+    },
+    "CombPluck": {
+      "story": "三、音筒拨梳：黄铜滚筒铜针逐格压弯12根弹性钢梳齿，回弹瞬间激起金色音浪。",
+      "mech": { "barrel": "音筒均匀转动", "gear": "驱使主轴 32T 同步", "crane": "优雅展颈挥翼" }
+    },
+    "HarmonicBloom": {
+      "story": "四、鹤翼全展：高音区连续响起星曜和弦，机械纸鹤凌空展开金边双翼迎光飞舞。",
+      "mech": { "barrel": "巅峰势能释放", "gear": "全轮系高速啮合", "crane": "双翼全展共鸣" }
+    },
+    "Cadence": {
+      "story": "五、尾声归位：末段高音余韵随琉璃穹顶散开，纸鹤徐徐收羽俯首回归原点。",
+      "mech": { "barrel": "余能温柔归零", "gear": "惯性缓步停驻", "crane": "收翼致意落座" }
+    }
+  },
+  "hotspots": {
+    "escapement": {
+      "title": "发条盒与瑞士擒纵核心",
+      "titleEn": "Mainspring Barrel & Lever Escapement",
+      "role": "侧边黄铜发条钥匙转动为红铜游丝发条卷蓄势能，棘爪单向锁止回弹，并与高频摆轮游丝共同节拍释放动力。",
+      "color": "#C2410C",
+      "bgTint": "#FFF7ED",
+      "defaultStageId": "WindUp",
+      "defaultTimeSec": 0.7
+    },
+    "gears": {
+      "title": "精密渐开线咬合齿轮组",
+      "titleEn": "48T : 16T : 32T Coupled Brass Gear Train",
+      "role": "严格按齿数比（48T 主动轮驱动 16T 过桥轮再驱动 32T 音筒轴）反向零滑差咬合旋转，同步驱动中央推杆抬升舞台。",
+      "color": "#0284C7",
+      "bgTint": "#F0F9FF",
+      "defaultStageId": "GearCascade",
+      "defaultTimeSec": 2.2
+    },
+    "musicbox": {
+      "title": "乐谱滚筒与 12 音钢梳",
+      "titleEn": "Pinned Brass Cylinder & Cantilever Steel Comb",
+      "role": "16 枚黄铜音钉依真实乐谱坐标嵌入旋转滚筒表面，在精确节拍点下压 12 根渐变钢梳齿后弹射发声并激起声波光环。",
+      "color": "#D97706",
+      "bgTint": "#FFFBEB",
+      "defaultStageId": "CombPluck",
+      "defaultTimeSec": 4.0
+    },
+    "crane": {
+      "title": "机械千纸鹤与琉璃星穹",
+      "titleEn": "Articulated Origami Brass Crane Automaton",
+      "role": "由黄铜转盘顶柱托举而起的多关节折纸机械鹤，随乐章高低展合层叠瓷白金边双翼并点亮穹顶星辰共鸣。",
+      "color": "#0D9488",
+      "bgTint": "#F0FDFA",
+      "defaultStageId": "HarmonicBloom",
+      "defaultTimeSec": 6.0
+    }
+  }
+}

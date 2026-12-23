@@ -1,14 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480" width="900" height="480" fill="none">
-  <rect width="900" height="480" rx="16" fill="#081221"/>
-  <text x="32" y="42" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="16" font-weight="700">BioSynth Helix · Procedural SVG &amp; Keyframe Storyboard Spec (0.0s – 8.0s)</text>
-  <rect x="32" y="64" width="540" height="330" rx="12" fill="#0F172A" stroke="#2563EB" stroke-width="2" stroke-dasharray="6 4"/>
-  <text x="54" y="96" fill="#93C5FD" font-family="monospace" font-size="13">Interactive SVG Stage (viewBox 0 0 900 480)</text>
-  <path d="M70 250C170 210 270 290 370 250C440 220 490 255 535 245" stroke="#2563EB" stroke-width="6" stroke-linecap="round"/>
-  <ellipse cx="290" cy="230" rx="92" ry="64" fill="#1E293B" stroke="#0D9488" stroke-width="2.5"/>
-  <circle cx="420" cy="145" r="22" fill="#F59E0B" opacity="0.85"/>
-  <text x="240" y="235" fill="#5EEAD4" font-family="monospace" font-size="12">Ribosome Core</text>
-  <rect x="596" y="64" width="272" height="330" rx="12" fill="#0F172A" stroke="#0D9488" stroke-width="2"/>
-  <text x="616" y="96" fill="#5EEAD4" font-family="monospace" font-size="13">Hotspot Inspector + Layers</text>
-  <rect x="32" y="410" width="836" height="46" rx="10" fill="#111C33" stroke="#7C3AED"/>
-  <text x="52" y="438" fill="#DDD6FE" font-family="monospace" font-size="12">5 Stages: Initiation (0-1.5s) | Docking (1.5-3.2s) | PeptideBond (3.2-5.0s) | Translocation (5.0-6.6s) | Termination (6.6-8.0s)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" fill="none">
+  <rect width="960" height="540" rx="18" fill="#081221"/>
+  <text x="32" y="42" fill="#FDE68A" font-family="Inter, sans-serif" font-size="16" font-weight="800">Lumina Box · Celestial Clockwork Music-Box &amp; Crane Theatre (Storyboard Spec 0.0s - 8.0s)</text>
+  <!-- Glass Dome -->
+  <path d="M 210 340 L 210 190 A 270 155 0 0 1 750 190 L 750 340 Z" fill="#0F172A" stroke="#7DD3FC" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <!-- Cabinet Box -->
+  <rect x="70" y="340" width="820" height="162" rx="14" fill="#2C1810" stroke="#F59E0B" stroke-width="2.5"/>
+  <!-- Escapement & Barrel Region -->
+  <rect x="92" y="358" width="210" height="126" rx="10" fill="#1E293B" stroke="#EA580C" stroke-width="2"/>
+  <circle cx="155" cy="422" r="40" stroke="#EA580C" stroke-width="2.5"/>
+  <circle cx="255" cy="410" r="26" stroke="#FBBF24" stroke-width="2"/>
+  <text x="110" y="382" fill="#FDBA74" font-family="monospace" font-size="12">1. Barrel &amp; Escapement</text>
+  <!-- Meshing Gears Region -->
+  <rect x="316" y="358" width="230" height="126" rx="10" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+  <circle cx="378" cy="425" r="42" stroke="#F59E0B" stroke-width="2.5"/>
+  <circle cx="445" cy="412" r="18" stroke="#38BDF8" stroke-width="2"/>
+  <circle cx="496" cy="426" r="32" stroke="#FDE68A" stroke-width="2.5"/>
+  <text x="330" y="382" fill="#BAE6FD" font-family="monospace" font-size="12">2. 48T:16T:32T Gears</text>
+  <!-- Cylinder & Comb Region -->
+  <rect x="562" y="358" width="306" height="126" rx="10" fill="#1E293B" stroke="#F59E0B" stroke-width="2"/>
+  <rect x="582" y="386" width="108" height="78" rx="8" fill="#78350F" stroke="#FBBF24" stroke-width="2"/>
+  <path d="M 702 396 L 848 396 M 702 414 L 848 414 M 702 432 L 848 432 M 702 450 L 848 450" stroke="#CBD5E1" stroke-width="3" stroke-linecap="round"/>
+  <text x="576" y="380" fill="#FDE68A" font-family="monospace" font-size="12">3. Score Cylinder + 12 Comb Tines</text>
+  <!-- Crane Stage Region -->
+  <polygon points="480,108 552,195 480,235 408,195" fill="#14B8A6" fill-opacity="0.25" stroke="#5EEAD4" stroke-width="2.2"/>
+  <text x="480" y="275" text-anchor="middle" fill="#99F6E4" font-family="monospace" font-size="13">4. Articulated Origami Crane Stage</text>
 </svg>

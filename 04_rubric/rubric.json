@@ -1,48 +1,9 @@
 {
-  "benchmark_id": "S-B1-04",
-  "problem_type": "Visual Coding: Procedural SVG & Keyframe Animation Lab",
-  "dimensions": {
-    "visual": [
-      { "id": "V-01", "check": "Dark deep-navy header (#081221) frames Reduced-Motion toggle and SVG Snapshot Export controls cleanly." },
-      { "id": "V-02", "check": "5 HUD cards render current time, active stage, peptide node count, mRNA progress %, and layer count in tabular-nums." },
-      { "id": "V-03", "check": "Master SVG stage (viewBox 0 0 900 480) displays mRNA gradient ribbon, ribosome two-subunit core, tRNA arm, and ATP circle." },
-      { "id": "V-04", "check": "Peptide helix chain renders progressive violet amino-acid spheres connected by backbone lines." },
-      { "id": "V-05", "check": "Active selected SVG hotspot renders dashed/pulsing ring highlight class (.hotspot-pulse)." },
-      { "id": "V-06", "check": "Enabling Reduced Motion sets [data-reduced-motion=true] and disables CSS pulse animations." },
-      { "id": "V-07", "check": "Toggling Hydrogen Bonds, Energy Vectors, and Annotation Grid switches corresponding SVG <g> layers cleanly." },
-      { "id": "V-08", "check": "Right-hand Hotspot Inspector card uses accent left border matching selected molecular color." },
-      { "id": "V-09", "check": "5 timeline stage bookmark buttons highlight active stage chip in teal." },
-      { "id": "V-10", "check": "Desktop 1440x900 renders zero horizontal overflow." },
-      { "id": "V-11", "check": "Mobile 390x844 stacks SVG canvas and inspector cleanly with zero horizontal overflow." },
-      { "id": "V-12", "check": "High-contrast dark SVG stage and light inspector panels satisfy WCAG readability." }
-    ],
-    "functional": [
-      { "id": "F-01", "check": "Play/Pause button starts and pauses requestAnimationFrame keyframe progression smoothly." },
-      { "id": "F-02", "check": "Reset button returns timeline to 0.0s and pauses playback." },
-      { "id": "F-03", "check": "Speed buttons (0.5x, 1x, 2x) update active speed state cleanly." },
-      { "id": "F-04", "check": "Dragging/changing timeline scrubber seeks animation deterministically across 0.0s–8.0s." },
-      { "id": "F-05", "check": "Clicking each of 5 stage bookmark buttons jumps timeline directly to stage bookmark timestamp." },
-      { "id": "F-06", "check": "Clicking SVG hotspot elements directly inside #main-biosynth-svg updates Hotspot Inspector card." },
-      { "id": "F-07", "check": "Clicking inspector hotspot selector buttons updates active SVG pulse ring." },
-      { "id": "F-08", "check": "Toggling Hydrogen Bonds layer removes/restores [data-svg-layer=bonds] in SVG DOM." },
-      { "id": "F-09", "check": "Toggling Energy Vectors layer removes/restores [data-svg-layer=vectors] in SVG DOM." },
-      { "id": "F-10", "check": "Toggling Annotation Grid layer removes/restores [data-svg-layer=grid] in SVG DOM." },
-      { "id": "F-11", "check": "Export .svg button serializes #main-biosynth-svg via XMLSerializer and shows confirmation byte length." },
-      { "id": "F-12", "check": "Reduced Motion toggle pauses playback and disables play button while allowing manual scrubbing." },
-      { "id": "F-13", "check": "Scrubbing back to 0.0s vs 7.4s dynamically removes vs adds peptide SVG beads." },
-      { "id": "F-14", "check": "Ribosome transform translate X coordinate shifts monotonically rightward as time increases from 0.4s to 7.4s." }
-    ],
-    "quantitative": [
-      { "id": "Q-01", "check": "Zero console.error and zero uncaught pageerror events across all interactions." },
-      { "id": "Q-02", "check": "Initial 4.0s state reports Stage=PeptideBond, Progress=50%, Peptides=4/8, Layers=3/3." },
-      { "id": "Q-03", "check": "Stage Initiation bookmark (0.4s) reports Stage=Initiation, Peptides=0/8, Progress=5%." },
-      { "id": "Q-04", "check": "Stage Termination bookmark (7.4s) reports Stage=Termination, Peptides=7/8, Progress=93%." },
-      { "id": "Q-05", "check": "Time 8.0s max scrubber yields Peptides=8/8 (exact 8 rendered SVG [data-peptide-node] circles), Progress=100%." },
-      { "id": "Q-06", "check": "Turning off all 3 layer toggles changes HUD Visible Layers to 0/3." },
-      { "id": "Q-07", "check": "Serialized exported SVG length exceeds 1,500 bytes and reflects current stage." },
-      { "id": "Q-08", "check": "Desktop 1440px and Mobile 390px satisfy documentElement.scrollWidth <= window.innerWidth." },
-      { "id": "Q-09", "check": "TypeScript strict check (tsc --noEmit) and Vite production build exit with code 0." },
-      { "id": "Q-10", "check": "SHA-256 of 02_assets/tokens.json and storyboard.svg match 03_reference_solution copies 100%." }
-    ]
+  "benchmark": "S-B1-04 Lumina Box Clockwork Music-Box SVG Lab",
+  "total": 36,
+  "items": {
+    "visual": ["V-01", "V-02", "V-03", "V-04", "V-05", "V-06", "V-07", "V-08", "V-09", "V-10", "V-11", "V-12"],
+    "functional": ["F-01", "F-02", "F-03", "F-04", "F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-11", "F-12", "F-13", "F-14"],
+    "quantitative": ["Q-01", "Q-02", "Q-03", "Q-04", "Q-05", "Q-06", "Q-07", "Q-08", "Q-09", "Q-10"]
   }
 }
