@@ -519,14 +519,43 @@ export function App() {
   const escapeWheelPath = useMemo(() => buildEscapeWheelPath(20, 13.5, 15), []);
   const microCraneGearPath = useMemo(() => buildGearPath(10, 7.6, 3, 12, 4), []);
 
+  const darkCardSurface =
+    selectedHotspot === "escapement"
+      ? "linear-gradient(145deg, rgba(67, 20, 7, 0.72), rgba(13, 21, 38, 0.94))"
+      : selectedHotspot === "gears"
+        ? "linear-gradient(145deg, rgba(8, 47, 73, 0.72), rgba(13, 21, 38, 0.94))"
+        : selectedHotspot === "musicbox"
+          ? "linear-gradient(145deg, rgba(69, 26, 3, 0.72), rgba(13, 21, 38, 0.94))"
+          : "linear-gradient(145deg, rgba(17, 94, 89, 0.52), rgba(13, 21, 38, 0.94))";
+
   return (
     <div data-reduced-motion={reducedMotion ? "true" : "false"} style={{ minHeight: "100vh" }}>
       <header className="header-bar">
         <div className="header-inner">
-          <div>
-            <div style={{ fontSize: 18, fontWeight: 800 }}>Lumina Box · 星曜发条八音盒与机械纸鹤剧场</div>
-            <div style={{ fontSize: 12, color: "#94A3B8" }}>
-              2.5D Horological Music-Box Cutaway, Score-Driven Steel Comb &amp; Articulated Brass Origami Crane
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                background: "linear-gradient(135deg, rgba(245,158,11,0.28), rgba(15,59,62,0.55))",
+                border: "1px solid rgba(251, 191, 36, 0.45)",
+                display: "grid",
+                placeItems: "center",
+                color: "#FDE68A",
+                fontWeight: 900,
+                fontSize: 16,
+              }}
+            >
+              ✦
+            </div>
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: "0.02em", color: "#FEF3C7" }}>
+                Lumina Box · 星曜发条八音盒与机械纸鹤剧场
+              </div>
+              <div style={{ fontSize: 11.5, color: "#94A3B8" }}>
+                2.5D Horological Music-Box Cutaway, Score-Driven Steel Comb &amp; Articulated Brass Origami Crane
+              </div>
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -567,33 +596,33 @@ export function App() {
       <main className="page-wrap">
         {/* 5 Live Telemetry HUD Cards */}
         <section className="hud-grid" aria-label="实时机械运行遥测">
-          <div className="card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B" }}>时间刻度 (Timeline)</div>
-            <div data-testid="hud-time" className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: "#0284C7", marginTop: 2 }}>
+          <div className="card hud-card">
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>时间刻度 (Timeline)</div>
+            <div data-testid="hud-time" className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: "#38BDF8", marginTop: 3 }}>
               {timeSec.toFixed(1)}s / {DURATION.toFixed(1)}s
             </div>
           </div>
-          <div className="card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B" }}>当前乐章阶段 (Stage)</div>
-            <div data-testid="hud-stage" style={{ fontSize: 20, fontWeight: 800, color: "#0D9488", marginTop: 2 }}>
+          <div className="card hud-card">
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>当前乐章阶段 (Stage)</div>
+            <div data-testid="hud-stage" style={{ fontSize: 19, fontWeight: 800, color: "#2DD4BF", marginTop: 3 }}>
               {currentStage.id}
             </div>
           </div>
-          <div className="card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B" }}>音筒奏响音符 (Notes)</div>
-            <div data-testid="hud-notes" className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: "#D97706", marginTop: 2 }}>
+          <div className="card hud-card">
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>音筒奏响音符 (Notes)</div>
+            <div data-testid="hud-notes" className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: "#FBBF24", marginTop: 3 }}>
               {playedNotesCount} / {NOTES.length}
             </div>
           </div>
-          <div className="card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B" }}>纸鹤展翼角 (Crane Wing)</div>
-            <div data-testid="hud-progress" className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: "#0F172A", marginTop: 2 }}>
+          <div className="card hud-card">
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>纸鹤展翼角 (Crane Wing)</div>
+            <div data-testid="hud-progress" className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: "#FEF3C7", marginTop: 3 }}>
               {craneWingDeg.toFixed(0)}°
             </div>
           </div>
-          <div className="card">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B" }}>透视叠加层 (Layers)</div>
-            <div data-testid="hud-layers" className="tabular-nums" style={{ fontSize: 22, fontWeight: 800, color: "#C2410C", marginTop: 2 }}>
+          <div className="card hud-card">
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>透视叠加层 (Layers)</div>
+            <div data-testid="hud-layers" className="tabular-nums" style={{ fontSize: 21, fontWeight: 800, color: "#FB923C", marginTop: 3 }}>
               {visibleLayersCount} / 3
             </div>
           </div>
@@ -1208,7 +1237,7 @@ export function App() {
               </div>
 
               <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>倍速：</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#94A3B8" }}>倍速：</span>
                 {[0.5, 1, 2].map((sp) => (
                   <button
                     key={sp}
@@ -1225,6 +1254,7 @@ export function App() {
 
             <input
               id="timeline-scrubber"
+              className="atelier-scrubber"
               aria-label="时间轴滑块"
               type="range"
               min={0}
@@ -1232,7 +1262,9 @@ export function App() {
               step={0.1}
               value={timeSec}
               onChange={(e) => jumpToTime(Number(e.target.value), false)}
-              style={{ width: "100%", accentColor: "#2563EB", marginBottom: 10 }}
+              style={{
+                background: `linear-gradient(90deg, #F59E0B ${(progress * 100).toFixed(1)}%, rgba(51, 65, 85, 0.78) ${(progress * 100).toFixed(1)}%)`,
+              }}
             />
 
             <div className="stage-bookmarks">
@@ -1245,26 +1277,26 @@ export function App() {
                   onClick={() => jumpToTime(st.bookmarkSec)}
                 >
                   <div>{st.labelZh}</div>
-                  <div style={{ fontSize: 10, opacity: 0.85 }}>{st.id} ({st.bookmarkSec}s)</div>
+                  <div style={{ fontSize: 10, opacity: 0.78 }}>{st.id} ({st.bookmarkSec}s)</div>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Right Rail: Tinted Mechanical Inspector + 3 Cutaway Layer Toggles + Stage Readout */}
+          {/* Right Rail: Dark Atelier Tinted Mechanical Inspector + 3 Cutaway Layer Toggles + Stage Readout */}
           <div className="right-rail">
             <div
               className="card"
               data-testid="hotspot-inspector"
               style={{
-                background: info.bgTint,
+                background: darkCardSurface,
                 borderColor: info.color,
                 borderWidth: "1.5px",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#475569" }}>
-                  机关构造检视器（{syncHotspotStage ? "切换联动阶段时间" : "已锁定当前帧"}）
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#CBD5E1" }}>
+                  机关构造检视器（{syncHotspotStage ? "切换联动阶段起点" : "已锁定当前帧"}）
                 </div>
                 <button
                   type="button"
@@ -1285,7 +1317,7 @@ export function App() {
                     className={`btn ${selectedHotspot === hid ? "primary" : ""}`}
                     style={
                       selectedHotspot === hid
-                        ? { background: HOTSPOT_INFO[hid].color, borderColor: HOTSPOT_INFO[hid].color, color: "#ffffff" }
+                        ? { background: HOTSPOT_INFO[hid].color, borderColor: "#FEF3C7", color: "#ffffff" }
                         : undefined
                     }
                     onClick={() => selectHotspot(hid)}
@@ -1298,13 +1330,13 @@ export function App() {
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
                   <HotspotMiniDiagram hotspot={selectedHotspot} gearAngle={gear48Angle} wingDeg={craneWingDeg} />
                   <div>
-                    <h2 data-testid="inspector-title" style={{ margin: "0 0 2px", fontSize: 17 }}>
+                    <h2 data-testid="inspector-title" style={{ margin: "0 0 2px", fontSize: 17, color: "#F8FAFC" }}>
                       {info.title}
                     </h2>
-                    <div style={{ fontSize: 11.5, color: "#64748B", fontWeight: 600 }}>{info.titleEn}</div>
+                    <div style={{ fontSize: 11.5, color: "#94A3B8", fontWeight: 600 }}>{info.titleEn}</div>
                   </div>
                 </div>
-                <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.55, color: "#334155" }}>{info.role}</p>
+                <p style={{ margin: "0 0 10px", fontSize: 13, lineHeight: 1.55, color: "#CBD5E1" }}>{info.role}</p>
                 <div data-testid="inspector-live-metrics" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {inspectorMetrics.map((m) => (
                     <span
@@ -1313,8 +1345,8 @@ export function App() {
                       style={{
                         fontSize: 11,
                         fontWeight: 700,
-                        color: "#0F172A",
-                        background: "#FFFFFF",
+                        color: "#F8FAFC",
+                        background: "rgba(15, 23, 42, 0.85)",
                         border: `1px solid ${info.color}`,
                         borderRadius: 999,
                         padding: "3px 9px",
@@ -1328,55 +1360,55 @@ export function App() {
             </div>
 
             <div className="card">
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", marginBottom: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8", marginBottom: 10 }}>
                 SVG 剖面透视图层开关（Cutaway Overlays）
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <button
                   type="button"
                   data-layer-toggle="acoustic"
-                  className={`btn ${showAcoustic ? "active" : ""}`}
-                  style={{ textAlign: "left" }}
+                  className={`btn layer-toggle-row ${showAcoustic ? "active" : ""}`}
                   onClick={() => setShowAcoustic((v) => !v)}
                 >
-                  {showAcoustic ? "✓ 声学共鸣与音符波纹 (Acoustic Waves)" : "○ 声学共鸣与音符波纹 (Acoustic Waves)"}
+                  <span>声学共鸣与音符波纹 (Acoustic Waves)</span>
+                  <span style={{ fontSize: 11, color: showAcoustic ? "#FDE047" : "#64748B" }}>{showAcoustic ? "● 开启" : "○ 关闭"}</span>
                 </button>
                 <button
                   type="button"
                   data-layer-toggle="torque"
-                  className={`btn ${showTorque ? "active" : ""}`}
-                  style={{ textAlign: "left" }}
+                  className={`btn layer-toggle-row ${showTorque ? "active" : ""}`}
                   onClick={() => setShowTorque((v) => !v)}
                 >
-                  {showTorque ? "✓ 齿轮扭矩与力流矢 (Torque Vectors)" : "○ 齿轮扭矩与力流矢 (Torque Vectors)"}
+                  <span>齿轮扭矩与力流矢 (Torque Vectors)</span>
+                  <span style={{ fontSize: 11, color: showTorque ? "#38BDF8" : "#64748B" }}>{showTorque ? "● 开启" : "○ 关闭"}</span>
                 </button>
                 <button
                   type="button"
                   data-layer-toggle="ruler"
-                  className={`btn ${showRuler ? "active" : ""}`}
-                  style={{ textAlign: "left" }}
+                  className={`btn layer-toggle-row ${showRuler ? "active" : ""}`}
                   onClick={() => setShowRuler((v) => !v)}
                 >
-                  {showRuler ? "✓ 节拍音轨与工艺标尺 (Score Ruler)" : "○ 节拍音轨与工艺标尺 (Score Ruler)"}
+                  <span>节拍音轨与工艺标尺 (Score Ruler)</span>
+                  <span style={{ fontSize: 11, color: showRuler ? "#2DD4BF" : "#64748B" }}>{showRuler ? "● 开启" : "○ 关闭"}</span>
                 </button>
               </div>
             </div>
 
             <div className="card">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#64748B" }}>当前阶段与机关耦合解读</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: "#94A3B8" }}>当前阶段与机关耦合解读</span>
                 <span className="mech-pill active tabular-nums">
                   ♪ {latestNote.note} · {Math.round(latestNote.freqHz)} Hz
                 </span>
               </div>
-              <div style={{ fontSize: 12.5, lineHeight: 1.5, color: "#334155", marginBottom: 8 }}>{stageMeta.story}</div>
+              <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "#CBD5E1", marginBottom: 10 }}>{stageMeta.story}</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <span className="mech-pill">发条盒：{stageMeta.mech.barrel}</span>
                 <span className="mech-pill">齿轮组：{stageMeta.mech.gear}</span>
                 <span className="mech-pill">机械鹤：{stageMeta.mech.crane}</span>
               </div>
               {exportStatus && (
-                <div data-testid="export-svg-status" style={{ marginTop: 10, fontSize: 12, color: "#0D9488", fontWeight: 700 }}>
+                <div data-testid="export-svg-status" style={{ marginTop: 10, fontSize: 12, color: "#2DD4BF", fontWeight: 700 }}>
                   {exportStatus}
                 </div>
               )}
