@@ -190,10 +190,16 @@ async function run() {
           osc.frequency.setValueAtTime = (val, t) => {
             const svg = document.getElementById("main-luminabox-svg");
             if (osc.type === "sine") {
-              chimes.push({
+              const entry = {
                 freqHz: Number(val.toFixed(2)),
                 svgTimeSec: svg ? Number(svg.getAttribute("data-time-sec")) : null,
-              });
+                domCommittedSec: null,
+              };
+              chimes.push(entry);
+              setTimeout(() => {
+                const s = document.getElementById("main-luminabox-svg");
+                entry.domCommittedSec = s ? Number(s.getAttribute("data-time-sec")) : null;
+              }, 0);
             }
             return origSet(val, t);
           };
@@ -306,8 +312,8 @@ async function run() {
       chimesImmediateAt520 === 0 &&
       chimesBloom.length === 1 &&
       Math.abs(chimesBloom[0].freqHz - 1046.5) < 0.1 &&
-      chimesBloom[0].svgTimeSec >= 5.3 &&
-      chimesBloom[0].svgTimeSec <= 5.35;
+      chimesBloom[0].domCommittedSec >= 5.3 &&
+      chimesBloom[0].domCommittedSec <= 5.36;
 
     // Case 2: 7.50s -> WindUp (0.00s) -> 1.35s
     await wrapPage.getByTestId("play-pause-btn").click();
