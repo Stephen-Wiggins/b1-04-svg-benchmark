@@ -26,8 +26,7 @@
 2. **图层可见性开关（Stage Layer Toggles）**：
    - 新增 3 个独立 SVG `<g>` 图层复选/切换按钮：`氢键网络（Hydrogen Bonds）`、`能量矢量箭头（Energy Vectors）`、`几何标注网格（Annotation Grid）`，点击立即控制对应 SVG `<g>` 图层的显隐状态。
 3. **当前帧纯 SVG 源码导出 + 关键帧规格 JSON 导出**：
-   - 点击「导出当前帧 .svg」调用浏览器 `XMLSerializer` 实时序列化当前进度下的主 SVG DOM 树为可独立在矢量软件打开的 `.svg` 文本文件并显示状态确认提示；
-   - 点击「导出规格 .json」导出包含 `timeSec`、`stage`、`activeCodon`、`peptideCount`、`ribosomeX`、`layers` 与 `reducedMotion` 状态的完整结构化规格 JSON，并与导出的 `.svg` DOM 严格一一对应。
+   - 点击「导出当前帧 .svg」与「导出规格 .json」统一输出两位小数时间戳（`biosynth-frame-X.XXs.svg` 与 `biosynth-spec-X.XXs.json`），严格保证 `<svg>` 的 `data-time-sec`、网格时间标注、`stage` 与 JSON 规格字段在任意暂停时刻（含 `1.46s` 等边界近邻点）完全一致。
 
 ---
 

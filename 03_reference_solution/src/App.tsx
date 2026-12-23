@@ -161,10 +161,10 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `biosynth-frame-${timeSec.toFixed(1)}s.svg`;
+    a.download = `biosynth-frame-${timeSec.toFixed(2)}s.svg`;
     a.click();
     URL.revokeObjectURL(url);
-    setExportStatus(`已导出帧快照 .svg（时间点 ${timeSec.toFixed(1)}s · 阶段 ${currentStage.id}，字节数 ${svgText.length}）`);
+    setExportStatus(`已导出帧快照 .svg（时间点 ${timeSec.toFixed(2)}s · 阶段 ${currentStage.id}，字节数 ${svgText.length}）`);
   };
 
   const handleExportSpecJson = () => {
@@ -183,10 +183,10 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `biosynth-spec-${timeSec.toFixed(1)}s.json`;
+    a.download = `biosynth-spec-${timeSec.toFixed(2)}s.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setExportStatus(`已导出关键帧规格 .json（${currentStage.id} · ${activeCodon.code}）`);
+    setExportStatus(`已导出关键帧规格 .json（${timeSec.toFixed(2)}s · ${currentStage.id} · ${activeCodon.code}）`);
   };
 
   const info = HOTSPOT_INFO[selectedHotspot];
@@ -263,7 +263,7 @@ export function App() {
               id="main-biosynth-svg"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 900 480"
-              data-time-sec={timeSec.toFixed(1)}
+              data-time-sec={timeSec.toFixed(2)}
               data-stage={currentStage.id}
               data-reduced-motion={reducedMotion ? "true" : "false"}
               style={{ width: "100%", height: "auto", display: "block", borderRadius: 12, background: "#081221" }}
@@ -318,7 +318,7 @@ export function App() {
                     <line key={`vx-${x}`} x1={x} y1="24" x2={x} y2="456" strokeDasharray="4 4" />
                   ))}
                   <text x="32" y="36" fill="#94A3B8" fontFamily="monospace" fontSize="11.5">
-                    BIOSYNTH COORDINATE GRID · t={timeSec.toFixed(1)}s · STAGE={currentStage.id.toUpperCase()}
+                    BIOSYNTH COORDINATE GRID · t={timeSec.toFixed(2)}s · STAGE={currentStage.id.toUpperCase()}
                   </text>
                 </g>
               )}

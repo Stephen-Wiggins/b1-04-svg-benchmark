@@ -160,7 +160,7 @@ async function run() {
     const time2x = await clockPage.getByTestId("hud-time").textContent();
     await clockCtx.close();
 
-    // Verify clock wrap-around across 8.0s (preserve remainder), continuous multi-lap, and pause retention
+    // Verify exact sub-millisecond wrap-around (7.99 + 0.04 -> 0.03), continuous multi-lap, and pause retention
     const wrapCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const wrapPage = await wrapCtx.newPage();
     await wrapPage.clock.install();
@@ -173,7 +173,12 @@ async function run() {
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.runFor(300);
+    await wrapPage.clock.runFor(80);
+    await wrapPage.clock.fastForward(10);
+    const beforeWrapSvgSec = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec");
+    await wrapPage.clock.fastForward(40);
+    const afterWrapSvgSec = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec");
+    await wrapPage.clock.runFor(170);
     const timeWrapTxt = await wrapPage.getByTestId("hud-time").textContent();
     // Advance 1 full lap (8.0s) + 0.4s -> should land near 0.6s, then +8.3s -> lap 2 near 0.9s
     await wrapPage.clock.runFor(8400);
@@ -199,20 +204,22 @@ async function run() {
     const time2xWrapTxt = await wrapPage.getByTestId("hud-time").textContent();
     await wrapPage.clock.runFor(4500);
     const time2xMultiLapTxt = await wrapPage.getByTestId("hud-time").textContent();
-    await wrapCtx.close();
 
     const t1 = parseFloat((time1x || "0").split("s")[0]);
     const t2 = parseFloat((time2x || "0").split("s")[0]);
+    const tBeforeExact = Number(beforeWrapSvgSec);
+    const tAfterExact = Number(afterWrapSvgSec);
     const tWrap = parseFloat((timeWrapTxt || "0").split("s")[0]);
     const tLap1 = parseFloat((timeLap1Txt || "0").split("s")[0]);
     const tLap2 = parseFloat((timeLap2Txt || "0").split("s")[0]);
     const t2xWrap = parseFloat((time2xWrapTxt || "0").split("s")[0]);
     const t2xMulti = parseFloat((time2xMultiLapTxt || "0").split("s")[0]);
-    const wrapOk = Math.abs(tWrap - 0.2) <= 0.15;
+    const exactWrapOk = Math.abs(tBeforeExact - 7.99) < 0.001 && Math.abs(tAfterExact - 0.03) < 0.001;
+    const wrapOk = exactWrapOk && Math.abs(tWrap - 0.2) <= 0.15;
     const multiLapOk = Math.abs(tLap1 - 0.6) <= 0.25 && Math.abs(tLap2 - 0.9) <= 0.25;
     const speed2LapOk = Math.abs(t2xWrap - 0.5) <= 0.15 && Math.abs(t2xMulti - 1.5) <= 0.35;
     const pauseHoldOk = timeAtPause === timeAfterPauseWait;
-    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk, `1x600ms=${time1x}, wrap7.9+0.3=${timeWrapTxt}, laps=${timeLap1Txt}->${timeLap2Txt}, pauseHold=${timeAtPause}->${timeAfterPauseWait}`);
+    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk, `1x600ms=${time1x}, exact7.99+0.04=${afterWrapSvgSec}, wrap0.2=${timeWrapTxt}, pauseHold=${timeAtPause}->${timeAfterPauseWait}`);
     record("F-02", timeAfterReset === "0.0s / 8.0s", `afterReset=${timeAfterReset}`);
     record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15 && speed2LapOk, `speed2Active=${speed2Active}, 2x600ms=${time2x}, 2xWrap=${time2xWrapTxt}, 2xMulti=${time2xMultiLapTxt}`);
 
@@ -302,18 +309,18 @@ async function run() {
     await page.locator('[data-layer-toggle="vectors"]').click();
     await page.locator('[data-layer-toggle="grid"]').click();
 
-    // Real SVG XML DOM parsing & JSON spec verification across mid-frame and layer-toggled reduced-motion end-frame (F-11, Q-07, V-06, F-12)
-    async function captureAndVerifyExportPair(exp) {
-      const [svgDl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-svg-btn").click()]);
+    // Real SVG XML DOM parsing & JSON spec verification across 2.20s Docking, 1.46s Initiation pause, and 8.00s layer-toggled Termination (F-11, Q-07, V-06, F-12)
+    async function captureAndVerifyExportPair(targetPage, exp) {
+      const [svgDl] = await Promise.all([targetPage.waitForEvent("download"), targetPage.getByTestId("export-svg-btn").click()]);
       const svgContent = fs.readFileSync(await svgDl.path(), "utf-8");
-      const expTxt = await page.getByTestId("export-svg-status").textContent();
-      const [specDl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-spec-btn").click()]);
+      const expTxt = await targetPage.getByTestId("export-svg-status").textContent();
+      const [specDl] = await Promise.all([targetPage.waitForEvent("download"), targetPage.getByTestId("export-spec-btn").click()]);
       const specJson = JSON.parse(fs.readFileSync(await specDl.path(), "utf-8"));
-      const uiHudTime = await page.getByTestId("hud-time").textContent();
-      const uiHudStage = await page.getByTestId("hud-stage").textContent();
-      const uiRibTransform = await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').getAttribute("transform");
+      const uiHudTime = await targetPage.getByTestId("hud-time").textContent();
+      const uiHudStage = await targetPage.getByTestId("hud-stage").textContent();
+      const uiRibTransform = await targetPage.locator('#main-biosynth-svg [data-hotspot="ribosome"]').getAttribute("transform");
 
-      const svgAst = await page.evaluate((raw) => {
+      const svgAst = await targetPage.evaluate((raw) => {
         const doc = new DOMParser().parseFromString(raw, "image/svg+xml");
         const err = doc.querySelector("parsererror");
         const svg = doc.documentElement;
@@ -327,6 +334,7 @@ async function run() {
           dataTimeSec: svg.getAttribute("data-time-sec"),
           dataStage: svg.getAttribute("data-stage"),
           dataReducedMotion: svg.getAttribute("data-reduced-motion"),
+          gridText: svg.querySelector('#layer-grid text')?.textContent || "",
           peptideCount: svg.querySelectorAll("[data-peptide-node]").length,
           ribTransform: tr,
           ribX: m ? Number(Number(m[1]).toFixed(2)) : null,
@@ -337,23 +345,27 @@ async function run() {
       }, svgContent);
 
       const expBytes = Buffer.byteLength(svgContent, "utf-8");
+      const hudPrefix = `${Number(exp.timeStr).toFixed(1)}s`;
       const ok =
         !svgAst.parseError &&
         svgAst.tagName === "svg" &&
         svgAst.viewBox === "0 0 900 480" &&
         expBytes > 5000 &&
-        Boolean(expTxt && expTxt.includes(".svg")) &&
+        Boolean(expTxt && expTxt.includes(exp.timeStr)) &&
+        svgDl.suggestedFilename() === `biosynth-frame-${exp.timeStr}s.svg` &&
+        specDl.suggestedFilename() === `biosynth-spec-${exp.timeStr}s.json` &&
         svgAst.dataTimeSec === exp.timeStr &&
+        (!exp.layers.grid || svgAst.gridText.includes(`t=${exp.timeStr}s`)) &&
         svgAst.dataStage === exp.stage &&
         svgAst.dataReducedMotion === String(exp.reducedMotion) &&
         svgAst.peptideCount === exp.peptideCount &&
         svgAst.ribTransform === uiRibTransform &&
         svgAst.ribX === specJson.ribosomeX &&
-        Math.abs(specJson.ribosomeX - exp.ribosomeX) <= 0.1 &&
+        Math.abs(specJson.ribosomeX - exp.ribosomeX) <= 0.2 &&
         svgAst.hasBondsLayer === exp.layers.bonds &&
         svgAst.hasVectorsLayer === exp.layers.vectors &&
         svgAst.hasGridLayer === exp.layers.grid &&
-        Math.abs(specJson.timeSec - Number(exp.timeStr)) <= 0.01 &&
+        Math.abs(specJson.timeSec - Number(exp.timeStr)) < 0.001 &&
         specJson.stage === exp.stage &&
         specJson.peptideCount === exp.peptideCount &&
         specJson.activeCodon?.code === exp.codon &&
@@ -361,16 +373,44 @@ async function run() {
         specJson.layers?.bonds === exp.layers.bonds &&
         specJson.layers?.vectors === exp.layers.vectors &&
         specJson.layers?.grid === exp.layers.grid &&
-        uiHudTime?.startsWith(`${exp.timeStr}s`) &&
+        Boolean(uiHudTime && uiHudTime.startsWith(hudPrefix)) &&
         uiHudStage === exp.stage;
 
       return { ok, expBytes, svgFile: svgDl.suggestedFilename(), svgAst, specJson };
     }
 
-    // 1) Mid-frame Docking (2.2s, all 3 layers active, reducedMotion=false)
+    // 1) Boundary-paused 1.46s frame (exact via paused clock: SVG t=1.46s must agree with Initiation stage & JSON timeSec=1.46)
+    await wrapCtx.close();
+    const p146Ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const p146Page = await p146Ctx.newPage();
+    await p146Page.clock.install({ time: 1000000 });
+    await p146Page.clock.pauseAt(1000000);
+    await p146Page.goto(baseUrl, { waitUntil: "networkidle" });
+    await p146Page.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "1.4");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await p146Page.getByTestId("play-pause-btn").click();
+    await p146Page.clock.fastForward(60);
+    await p146Page.getByTestId("play-pause-btn").click();
+    const paused146Export = await captureAndVerifyExportPair(p146Page, {
+      timeStr: "1.46",
+      stage: "Initiation",
+      peptideCount: 1,
+      codon: "GCU",
+      ribosomeX: 280 + (1.46 / 8) * 240,
+      layers: { bonds: true, vectors: true, grid: true },
+      reducedMotion: false,
+    });
+    await p146Ctx.close();
+
+    // 2) Mid-frame Docking (2.20s, all 3 layers active, reducedMotion=false)
     await page.locator('[data-stage-bookmark="Docking"]').click();
-    const midExport = await captureAndVerifyExportPair({
-      timeStr: "2.2",
+    const midExport = await captureAndVerifyExportPair(page, {
+      timeStr: "2.20",
       stage: "Docking",
       peptideCount: 2,
       codon: "UAC",
@@ -379,7 +419,7 @@ async function run() {
       reducedMotion: false,
     });
 
-    // 2) Return to 8.0s, enable Reduced Motion + screenshot 03, then toggle bonds OFF & verify end-frame export
+    // 3) Return to 8.00s, enable Reduced Motion + screenshot 03, then toggle bonds OFF & verify end-frame export
     await page.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
@@ -395,8 +435,8 @@ async function run() {
 
     // Toggle bonds layer OFF before end-frame export & verify exported SVG omits bonds layer while keeping vectors+grid
     await page.locator('[data-layer-toggle="bonds"]').click();
-    const endToggledExport = await captureAndVerifyExportPair({
-      timeStr: "8.0",
+    const endToggledExport = await captureAndVerifyExportPair(page, {
+      timeStr: "8.00",
       stage: "Termination",
       peptideCount: 8,
       codon: "UGA",
@@ -410,13 +450,13 @@ async function run() {
 
     record(
       "F-11",
-      midExport.ok && endToggledExport.ok,
-      `mid=${midExport.svgFile}(${midExport.expBytes}B,ok=${midExport.ok}), endToggled=${endToggledExport.svgFile}(${endToggledExport.expBytes}B,ok=${endToggledExport.ok})`,
+      paused146Export.ok && midExport.ok && endToggledExport.ok,
+      `p146=${paused146Export.svgFile}(ok=${paused146Export.ok}), mid=${midExport.svgFile}(ok=${midExport.ok}), endToggled=${endToggledExport.svgFile}(ok=${endToggledExport.ok})`,
     );
     record(
       "Q-07",
-      midExport.ok && endToggledExport.ok,
-      `midCodon=${midExport.specJson.activeCodon?.code}(peps=${midExport.svgAst.peptideCount}), endCodon=${endToggledExport.specJson.activeCodon?.code}(bonds=${endToggledExport.svgAst.hasBondsLayer},reduced=${endToggledExport.svgAst.dataReducedMotion})`,
+      paused146Export.ok && midExport.ok && endToggledExport.ok,
+      `p146Stage=${paused146Export.svgAst.dataStage}@${paused146Export.svgAst.dataTimeSec}, mid=${midExport.specJson.activeCodon?.code}(peps=${midExport.svgAst.peptideCount}), end=${endToggledExport.specJson.activeCodon?.code}(bonds=${endToggledExport.svgAst.hasBondsLayer},reduced=${endToggledExport.svgAst.dataReducedMotion})`,
     );
 
     // Mobile 390x844
