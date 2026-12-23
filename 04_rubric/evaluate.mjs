@@ -126,8 +126,10 @@ async function run() {
       const r60 = texts.find((t) => (t.textContent || "").includes("RIBOSOME 60S"))?.getBoundingClientRect();
       const r40 = texts.find((t) => (t.textContent || "").includes("40S DECODING"))?.getBoundingClientRect();
       const trna = texts.find((t) => (t.textContent || "").trim() === "tRNA")?.getBoundingClientRect();
+      const atp = texts.find((t) => (t.textContent || "").trim() === "ATP")?.getBoundingClientRect();
+      const vec = texts.find((t) => (t.textContent || "").includes("TRANSLOCATION"))?.getBoundingClientRect();
       const hits = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      return Boolean(r60 && r40 && trna && !hits(r60, trna) && !hits(r40, r60));
+      return Boolean(r60 && r40 && trna && atp && vec && !hits(r60, trna) && !hits(r40, r60) && !hits(trna, atp) && !hits(vec, r40));
     });
     record("V-03", (await page.locator("#main-biosynth-svg").count()) === 1 && noSvgOverlap, `svgPresent=true, noLabelOverlap=${noSvgOverlap}`);
     record("V-04", peptideCircles4s === 4, `peptideCircles4s=${peptideCircles4s}`);
@@ -284,12 +286,18 @@ async function run() {
     record("F-13", maxPeps === 8 && peptideCircles4s === 4, `4s=${peptideCircles4s}, 8s=${maxPeps}`);
     record("Q-05", maxPeps === 8 && maxProg === "100%", `peps=${maxPeps}, prog=${maxProg}`);
 
-    // Click SVG hotspot + inspector button (F-06, F-07)
+    // Click SVG hotspots (tRNA + ATP + mRNA + Ribosome) + inspector button (F-06, F-07)
+    await page.locator('#main-biosynth-svg [data-hotspot="trna"]').click();
+    const inspTrna = await page.getByTestId("inspector-title").textContent();
     await page.locator('#main-biosynth-svg [data-hotspot="atp"]').click();
     const inspAtp = await page.getByTestId("inspector-title").textContent();
+    await page.locator('#main-biosynth-svg [data-hotspot="mrna"]').click({ position: { x: 120, y: 40 } });
+    const inspSvgMrna = await page.getByTestId("inspector-title").textContent();
+    await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').click();
+    const inspSvgRib = await page.getByTestId("inspector-title").textContent();
     await page.locator('[data-hotspot-btn="mrna"]').click();
     const inspMrna = await page.getByTestId("inspector-title").textContent();
-    record("F-06", Boolean(inspAtp && inspAtp.includes("ATP")), `inspAtp=${inspAtp}`);
+    record("F-06", Boolean(inspTrna?.includes("tRNA") && inspAtp?.includes("ATP") && inspSvgMrna?.includes("mRNA") && inspSvgRib?.includes("核糖体")), `trna=${inspTrna}, atp=${inspAtp}, mrna=${inspSvgMrna}, rib=${inspSvgRib}`);
     record("F-07", Boolean(inspMrna && inspMrna.includes("mRNA")), `inspMrna=${inspMrna}`);
 
     // Layer toggles (F-08, F-09, F-10, V-07, Q-06)

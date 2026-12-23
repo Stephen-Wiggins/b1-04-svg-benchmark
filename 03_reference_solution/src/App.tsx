@@ -134,8 +134,8 @@ export function App() {
 
   const peptidePoints = useMemo(() => {
     return Array.from({ length: peptideCount }, (_, idx) => {
-      const px = ribosomeX - 38 - idx * 24;
-      const py = 160 - idx * 14 + Math.sin(idx * 1.15 + progress * 4) * 9;
+      const px = ribosomeX - 48 - idx * 27;
+      const py = 148 - idx * 12 + Math.sin(idx * 1.15 + progress * 4) * 6;
       return { idx, px, py, codon: CODONS[idx % CODONS.length] };
     });
   }, [peptideCount, ribosomeX, progress]);
@@ -301,23 +301,23 @@ export function App() {
 
               {/* Top telemetry bar inside SVG */}
               <g>
-                <rect x="650" y="18" width="226" height="28" rx="14" fill="#0F1E36" stroke="#1E3A5F" strokeWidth="1" />
-                <circle cx="668" cy="32" r="4.5" fill={activeCodon.color} />
-                <text x="680" y="36" fill="#E2E8F0" fontFamily="monospace" fontSize="11.5" fontWeight="700">
+                <rect x="628" y="16" width="248" height="30" rx="15" fill="#0F1E36" stroke="#1E3A5F" strokeWidth="1" />
+                <circle cx="646" cy="31" r="5" fill={activeCodon.color} />
+                <text x="660" y="36" fill="#E2E8F0" fontFamily="monospace" fontSize="13" fontWeight="700">
                   CODON {activeCodon.code} → {activeCodon.aa.toUpperCase()}
                 </text>
               </g>
 
               {/* Toggleable Layer 1: Annotation Grid */}
               {showGrid && (
-                <g id="layer-grid" data-svg-layer="grid" stroke="#1E293B" strokeWidth="1" opacity="0.85">
+                <g id="layer-grid" data-svg-layer="grid" pointerEvents="none" stroke="#1E293B" strokeWidth="1" opacity="0.85">
                   {[120, 240, 360].map((y) => (
                     <line key={`hy-${y}`} x1="24" y1={y} x2="876" y2={y} strokeDasharray="4 4" />
                   ))}
                   {[180, 360, 540, 720].map((x) => (
                     <line key={`vx-${x}`} x1={x} y1="24" x2={x} y2="456" strokeDasharray="4 4" />
                   ))}
-                  <text x="32" y="36" fill="#94A3B8" fontFamily="monospace" fontSize="11.5">
+                  <text x="32" y="36" fill="#94A3B8" fontFamily="monospace" fontSize="12.5">
                     BIOSYNTH COORDINATE GRID · t={timeSec.toFixed(2)}s · STAGE={currentStage.id.toUpperCase()}
                   </text>
                 </g>
@@ -325,7 +325,7 @@ export function App() {
 
               {/* Toggleable Layer 2: Hydrogen Bonds & Nucleotide Ticks */}
               {showBonds && (
-                <g id="layer-bonds" data-svg-layer="bonds">
+                <g id="layer-bonds" data-svg-layer="bonds" pointerEvents="none">
                   {Array.from({ length: 14 }, (_, idx) => {
                     const bx = 86 + idx * 56;
                     const by = 294 + Math.sin(idx * 0.72 + progress * 6) * 14;
@@ -345,6 +345,7 @@ export function App() {
                 style={{ cursor: "pointer" }}
                 onClick={() => setSelectedHotspot("mrna")}
               >
+                <rect x="26" y="256" width="848" height="106" fill="transparent" />
                 <path
                   d="M56 296 C 200 256, 320 332, 460 294 C 600 256, 720 326, 844 288"
                   fill="none"
@@ -362,35 +363,35 @@ export function App() {
                   strokeDashoffset={dashOffset}
                 />
                 {/* Polarity badges */}
-                <rect x="28" y="282" width="26" height="20" rx="5" fill="#1D4ED8" />
-                <text x="41" y="296" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="10.5" fontWeight="700">5′</text>
-                <rect x="846" y="274" width="26" height="20" rx="5" fill="#0284C7" />
-                <text x="859" y="288" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="10.5" fontWeight="700">3′</text>
+                <rect x="26" y="281" width="28" height="22" rx="5" fill="#1D4ED8" />
+                <text x="40" y="296" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="12" fontWeight="700">5′</text>
+                <rect x="846" y="273" width="28" height="22" rx="5" fill="#0284C7" />
+                <text x="860" y="288" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="12" fontWeight="700">3′</text>
 
                 {/* Codon markers along the ribbon */}
                 {CODONS.map((cd, idx) => {
                   const cx = 132 + idx * 92;
-                  const cy = 294 + Math.sin(idx * 0.9) * 14 + 46;
+                  const cy = 294 + Math.sin(idx * 0.9) * 14 + 54;
                   const isActive = idx === activeCodonIdx;
                   return (
                     <g key={cd.code}>
                       <rect
-                        x={cx - 21}
-                        y={cy - 10}
-                        width="42"
-                        height="19"
-                        rx="5"
+                        x={cx - 24}
+                        y={cy - 11}
+                        width="48"
+                        height="22"
+                        rx="6"
                         fill={isActive ? "#1E3A8A" : "#0F172A"}
                         stroke={isActive ? "#60A5FA" : "#334155"}
                         strokeWidth={isActive ? "1.6" : "1"}
                       />
                       <text
                         x={cx}
-                        y={cy + 3}
+                        y={cy + 4}
                         textAnchor="middle"
-                        fill={isActive ? "#E0F2FE" : "#94A3B8"}
+                        fill={isActive ? "#E0F2FE" : "#CBD5E1"}
                         fontFamily="monospace"
-                        fontSize="10"
+                        fontSize="11.5"
                         fontWeight="700"
                       >
                         {cd.code}
@@ -424,8 +425,8 @@ export function App() {
                 )}
                 {peptidePoints.map(({ idx, px, py, codon }) => (
                   <g key={idx}>
-                    <circle data-peptide-node={idx} cx={px} cy={py} r="11" fill={codon.color} stroke="#F5F3FF" strokeWidth="2" />
-                    <text x={px} y={py + 3.5} textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="8.5" fontWeight="800">
+                    <circle data-peptide-node={idx} cx={px} cy={py} r="13" fill={codon.color} stroke="#F5F3FF" strokeWidth="2" />
+                    <text x={px} y={py + 3.5} textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="9.8" fontWeight="800">
                       {codon.aa}
                     </text>
                   </g>
@@ -462,18 +463,18 @@ export function App() {
                       strokeOpacity="0.45"
                       strokeWidth="1.2"
                     />
-                    <text x={sx} y={-30 - subunitGap} textAnchor="middle" fill="#99F6E4" fontFamily="monospace" fontSize="10" fontWeight="700">
+                    <text x={sx} y={-30 - subunitGap} textAnchor="middle" fill="#99F6E4" fontFamily="monospace" fontSize="11.5" fontWeight="700">
                       {["E", "P", "A"][idx]}
                     </text>
                   </g>
                 ))}
-                <text x="-22" y={-76 - subunitGap} textAnchor="middle" fill="#5EEAD4" fontFamily="monospace" fontSize="12" fontWeight="800">
+                <text x="-22" y={-76 - subunitGap} textAnchor="middle" fill="#5EEAD4" fontFamily="monospace" fontSize="13.5" fontWeight="800">
                   RIBOSOME 60S
                 </text>
 
                 {/* 40S Small Subunit */}
-                <ellipse cx="0" cy={26 + subunitGap * 0.5} rx="74" ry="26" fill="url(#subunit40Grad)" stroke="#38BDF8" strokeWidth="2.4" />
-                <text x="0" y={30 + subunitGap * 0.5} textAnchor="middle" fill="#BAE6FD" fontFamily="monospace" fontSize="11" fontWeight="700">
+                <ellipse cx="0" cy={26 + subunitGap * 0.5} rx="78" ry="27" fill="url(#subunit40Grad)" stroke="#38BDF8" strokeWidth="2.4" />
+                <text x="0" y={30 + subunitGap * 0.5} textAnchor="middle" fill="#BAE6FD" fontFamily="monospace" fontSize="12" fontWeight="700">
                   40S DECODING CRADLE
                 </text>
 
@@ -489,18 +490,19 @@ export function App() {
                 style={{ cursor: "pointer" }}
                 onClick={() => setSelectedHotspot("trna")}
               >
+                <rect x="-14" y="-92" width="118" height="112" rx="14" fill="transparent" />
                 {/* Anticodon tip + double-bar stem */}
                 <path d="M -8 10 L 8 10 M 0 8 L 16 -52 L 50 -64" fill="none" stroke="#A78BFA" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
                 <path d="M 6 -14 L 18 -46 L 42 -55" fill="none" stroke="#DDD6FE" strokeWidth="2" strokeLinecap="round" opacity="0.65" />
-                <circle cx="52" cy="-65" r="13" fill="#7C3AED" stroke="#F5F3FF" strokeWidth="2" />
-                <text x="52" y="-62" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="8.5" fontWeight="800">
+                <circle cx="52" cy="-65" r="14" fill="#7C3AED" stroke="#F5F3FF" strokeWidth="2" />
+                <text x="52" y="-61.5" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="10" fontWeight="800">
                   AA
                 </text>
-                <text x="68" y="-76" fill="#DDD6FE" fontFamily="monospace" fontSize="11" fontWeight="700">
+                <text x="70" y="-76" fill="#DDD6FE" fontFamily="monospace" fontSize="13" fontWeight="700">
                   tRNA
                 </text>
                 {selectedHotspot === "trna" && (
-                  <circle cx="52" cy="-65" r="21" fill="none" stroke="#DDD6FE" strokeWidth="2" className="hotspot-pulse" />
+                  <circle cx="52" cy="-65" r="22" fill="none" stroke="#DDD6FE" strokeWidth="2" className="hotspot-pulse" />
                 )}
               </g>
 
@@ -511,9 +513,9 @@ export function App() {
                 style={{ cursor: "pointer" }}
                 onClick={() => setSelectedHotspot("atp")}
               >
-                <circle cx="0" cy="0" r={26 + Math.sin(progress * Math.PI * 8) * 4} fill="url(#atpGlow)" />
-                <circle cx="0" cy="0" r="16" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="2" />
-                <text x="0" y="4" textAnchor="middle" fill="#081221" fontFamily="monospace" fontSize="10.5" fontWeight="800">
+                <circle cx="0" cy="0" r={28 + Math.sin(progress * Math.PI * 8) * 4} fill="url(#atpGlow)" />
+                <circle cx="0" cy="0" r="18" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="2" />
+                <text x="0" y="4.5" textAnchor="middle" fill="#081221" fontFamily="monospace" fontSize="12" fontWeight="800">
                   ATP
                 </text>
                 {selectedHotspot === "atp" && (
@@ -523,7 +525,7 @@ export function App() {
 
               {/* Toggleable Layer 3: Energy Conduit & Translocation Vectors */}
               {showVectors && (
-                <g id="layer-vectors" data-svg-layer="vectors">
+                <g id="layer-vectors" data-svg-layer="vectors" pointerEvents="none">
                   <path
                     d={`M ${ribosomeX + 118} 152 Q ${ribosomeX + 94} 196 ${ribosomeX + 54} 218`}
                     fill="none"
@@ -547,7 +549,7 @@ export function App() {
                     points={`${ribosomeX + 80},404 ${ribosomeX + 94},410 ${ribosomeX + 80},416`}
                     fill="#38BDF8"
                   />
-                  <text x={ribosomeX} y="432" textAnchor="middle" fill="#93C5FD" fontFamily="monospace" fontSize="11" fontWeight="700">
+                  <text x={ribosomeX} y="434" textAnchor="middle" fill="#93C5FD" fontFamily="monospace" fontSize="12.5" fontWeight="700">
                     TRANSLOCATION VECTOR (5′ → 3′) →
                   </text>
                 </g>
