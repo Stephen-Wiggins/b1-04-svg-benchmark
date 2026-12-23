@@ -48,7 +48,9 @@
       "role": "提供 E/P/A 三位点催化腔体，按翻译阶段周期开合夹紧并驱动 5′→3′ 沿链滑移。",
       "metric": "组装复合体：80S (60S+40S) · 催化夹合腔",
       "color": "#0D9488",
-      "bgTint": "#F0FDFA"
+      "bgTint": "#F0FDFA",
+      "defaultStageId": "PeptideBond",
+      "defaultTimeSec": 4.0
     },
     "mrna": {
       "title": "mRNA 编码骨架链",
@@ -56,7 +58,9 @@
       "role": "承载 AUG..CAG 8 组编码密码子与 UGA 终止信号，随进度以 5′→3′ 极性滑过解码槽。",
       "metric": "序列跨度：27 nt（8 AA + UGA）",
       "color": "#2563EB",
-      "bgTint": "#EFF6FF"
+      "bgTint": "#EFF6FF",
+      "defaultStageId": "Initiation",
+      "defaultTimeSec": 0.4
     },
     "trna": {
       "title": "tRNA 转运臂",
@@ -64,7 +68,9 @@
       "role": "L 型双茎结构携带活化氨基酸在 -22° 至 +14° 间周期摆动停靠至 A/P 反密码子位点。",
       "metric": "摆角区间：-22° 至 +14° · 反密码子配对",
       "color": "#7C3AED",
-      "bgTint": "#F5F3FF"
+      "bgTint": "#F5F3FF",
+      "defaultStageId": "Docking",
+      "defaultTimeSec": 2.2
     },
     "atp": {
       "title": "GTP/ATP 供能粒子通道",
@@ -72,7 +78,9 @@
       "role": "向 eEF1A 校对、肽键催化与 eEF2 核糖体移位定向输送高能磷酸键能量量子。",
       "metric": "自由能脉冲：ΔG = -30.5 kJ/mol",
       "color": "#D97706",
-      "bgTint": "#FFFBEB"
+      "bgTint": "#FFFBEB",
+      "defaultStageId": "Translocation",
+      "defaultTimeSec": 5.8
     }
   }
 }

@@ -307,24 +307,51 @@ async function run() {
       `peps=${maxPeps}, amino=${maxPeptideLabels.join(",")}, erf1=${hasErf1At8}, pill=${topSignalText}, prog=${maxProg}`,
     );
 
-    // Click SVG hotspots (tRNA + ATP + mRNA + Ribosome) + inspector button + Spotlight shift verification (F-06, F-07)
+    // Click SVG hotspots (tRNA + ATP + mRNA + Ribosome) + inspector button + stage-sync jump while playing + Spotlight shift verification (F-06, F-07)
     await page.locator('#main-biosynth-svg [data-hotspot="trna"]').click();
     const inspTrna = await page.getByTestId("inspector-title").textContent();
     const calloutTrna = await page.locator("[data-svg-focus-callout]").textContent();
+    const trnaStage = await page.getByTestId("hud-stage").textContent();
     const trnaFocused = await page.locator('#main-biosynth-svg [data-hotspot="trna"]').evaluate((el) => el.classList.contains("spotlight-focus"));
     const ribDimmedOnTrna = await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').evaluate((el) => el.classList.contains("spotlight-dim"));
     await page.locator('#main-biosynth-svg [data-hotspot="atp"]').click();
     const inspAtp = await page.getByTestId("inspector-title").textContent();
     const calloutAtp = await page.locator("[data-svg-focus-callout]").textContent();
+    const atpStage = await page.getByTestId("hud-stage").textContent();
     await page.locator('#main-biosynth-svg [data-hotspot="mrna"]').click({ position: { x: 120, y: 40 } });
     const inspSvgMrna = await page.getByTestId("inspector-title").textContent();
+    const mrnaStage = await page.getByTestId("hud-stage").textContent();
     await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').click();
     const inspSvgRib = await page.getByTestId("inspector-title").textContent();
+    const ribStage = await page.getByTestId("hud-stage").textContent();
+
+    // Verify switching hotspot while playing jumps immediately from ~1.3s (Initiation) to ATP's Translocation stage (5.8s)
+    await page.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "1.3");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await page.getByTestId("play-pause-btn").click();
+    await page.locator('[data-hotspot-btn="atp"]').click();
+    const playSwitchAtpStage = await page.getByTestId("hud-stage").textContent();
+    const playSwitchAtpTime = await page.locator("#main-biosynth-svg").getAttribute("data-time-sec");
+    await page.getByTestId("play-pause-btn").click();
+
     await page.locator('[data-hotspot-btn="mrna"]').click();
     const inspMrna = await page.getByTestId("inspector-title").textContent();
     const calloutMrna = await page.locator("[data-svg-focus-callout]").textContent();
-    record("F-06", Boolean(inspTrna?.includes("tRNA") && trnaFocused && ribDimmedOnTrna && calloutTrna?.includes("tRNA ARM") && inspAtp?.includes("ATP") && calloutAtp?.includes("ATP/GTP") && inspSvgMrna?.includes("mRNA") && inspSvgRib?.includes("核糖体")), `trna=${inspTrna}(dim=${ribDimmedOnTrna}), atp=${inspAtp}, mrna=${inspSvgMrna}`);
-    record("F-07", Boolean(inspMrna?.includes("mRNA") && calloutMrna?.includes("mRNA STRAND")), `inspMrna=${inspMrna}, callout=${calloutMrna}`);
+    const hotspotStageJumpsOk =
+      trnaStage === "Docking" &&
+      atpStage === "Translocation" &&
+      mrnaStage === "Initiation" &&
+      ribStage === "PeptideBond" &&
+      playSwitchAtpStage === "Translocation" &&
+      Number(playSwitchAtpTime) >= 5.75 &&
+      Number(playSwitchAtpTime) <= 6.2;
+    record("F-06", Boolean(inspTrna?.includes("tRNA") && trnaFocused && ribDimmedOnTrna && calloutTrna?.includes("tRNA ARM") && inspAtp?.includes("ATP") && calloutAtp?.includes("ATP/GTP") && inspSvgMrna?.includes("mRNA") && inspSvgRib?.includes("核糖体") && hotspotStageJumpsOk), `trna=${inspTrna}@${trnaStage}(dim=${ribDimmedOnTrna}), atp=${inspAtp}@${atpStage}, playJumpAtp=${playSwitchAtpTime}s`);
+    record("F-07", Boolean(inspMrna?.includes("mRNA") && calloutMrna?.includes("mRNA STRAND") && hotspotStageJumpsOk), `inspMrna=${inspMrna}, callout=${calloutMrna}, stages=${mrnaStage}/${trnaStage}/${ribStage}/${atpStage}`);
 
     // Layer toggles (F-08, F-09, F-10, V-07, Q-06)
     await page.locator('[data-layer-toggle="bonds"]').click();
@@ -497,8 +524,9 @@ async function run() {
       layers: { bonds: false, vectors: true, grid: true },
       reducedMotion: true,
     });
-    // Restore bonds layer ON + focus ATP hotspot & verify zero overlap on 8.00s focus callout vs peptide chain
+    // Restore bonds layer ON + lock current 8.00s frame before focusing ATP hotspot for end-frame overlap check
     await page.locator('[data-layer-toggle="bonds"]').click();
+    await page.getByTestId("hotspot-stage-sync-btn").click();
     await page.locator('[data-hotspot-btn="atp"]').click();
     const noEndOverlap = await page.evaluate(() => {
       const svg = document.getElementById("main-biosynth-svg");

@@ -14,7 +14,7 @@ const MRNA_TRACK: TrackCodon[] = [...CODING_CODONS, STOP_CODON];
 const STAGE_SUMMARIES = seqData.stageDetails as Record<string, { zh: string; sites: { e: string; p: string; a: string } }>;
 const HOTSPOT_INFO = seqData.hotspots as Record<
   HotspotId,
-  { title: string; titleEn: string; role: string; metric: string; color: string; bgTint: string }
+  { title: string; titleEn: string; role: string; metric: string; color: string; bgTint: string; defaultStageId: string; defaultTimeSec: number }
 >;
 
 const DURATION = tokens.timeline.durationSec;
@@ -74,6 +74,7 @@ export function App() {
   const [playing, setPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<number>(1);
   const [selectedHotspot, setSelectedHotspot] = useState<HotspotId>("ribosome");
+  const [syncHotspotStage, setSyncHotspotStage] = useState<boolean>(true);
   const [spotlightMode, setSpotlightMode] = useState<boolean>(true);
   const [showBonds, setShowBonds] = useState<boolean>(true);
   const [showVectors, setShowVectors] = useState<boolean>(true);
@@ -154,6 +155,16 @@ export function App() {
     if (peptidePoints.length < 2) return "";
     return peptidePoints.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.px.toFixed(1)} ${pt.py.toFixed(1)}`).join(" ");
   }, [peptidePoints]);
+
+  const selectHotspot = (hid: HotspotId) => {
+    setSelectedHotspot(hid);
+    if (syncHotspotStage) {
+      const targetSec = HOTSPOT_INFO[hid]?.defaultTimeSec;
+      if (typeof targetSec === "number") {
+        setTimeSec(targetSec);
+      }
+    }
+  };
 
   const handleToggleReducedMotion = () => {
     setReducedMotion((prev) => {
@@ -426,7 +437,7 @@ export function App() {
                 data-hotspot="mrna"
                 className={focusClass("mrna")}
                 style={{ cursor: "pointer" }}
-                onClick={() => setSelectedHotspot("mrna")}
+                onClick={() => selectHotspot("mrna")}
               >
                 <rect x="26" y="256" width="848" height="108" fill="transparent" />
                 {selectedHotspot === "mrna" && (
@@ -555,7 +566,7 @@ export function App() {
                 className={focusClass("ribosome")}
                 transform={`translate(${ribosomeX}, 275)`}
                 style={{ cursor: "pointer" }}
-                onClick={() => setSelectedHotspot("ribosome")}
+                onClick={() => selectHotspot("ribosome")}
               >
                 <circle cx="0" cy="-14" r="82" fill="url(#pocketGlow)" />
                 {/* 60S Large Subunit */}
@@ -615,7 +626,7 @@ export function App() {
                 className={focusClass("trna")}
                 transform={`translate(${ribosomeX + 42}, 220) rotate(${trnaAngle})`}
                 style={{ cursor: "pointer" }}
-                onClick={() => setSelectedHotspot("trna")}
+                onClick={() => selectHotspot("trna")}
               >
                 <rect x="-14" y="-92" width="118" height="112" rx="14" fill="transparent" />
                 {selectedHotspot === "trna" && (
@@ -648,7 +659,7 @@ export function App() {
                 className={focusClass("atp")}
                 transform={`translate(${ribosomeX + 132}, 140)`}
                 style={{ cursor: "pointer" }}
-                onClick={() => setSelectedHotspot("atp")}
+                onClick={() => selectHotspot("atp")}
               >
                 <circle cx="0" cy="0" r={30 + Math.sin(progress * Math.PI * 8) * 4} fill="url(#atpGlow)" />
                 <circle cx="0" cy="0" r="18" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="2.2" />
@@ -786,7 +797,6 @@ export function App() {
                   data-stage-bookmark={st.id}
                   className={`btn ${currentStage.id === st.id ? "active" : ""}`}
                   onClick={() => {
-                    setPlaying(false);
                     setTimeSec(st.bookmarkSec);
                   }}
                 >
@@ -808,8 +818,19 @@ export function App() {
                 borderWidth: "1.5px",
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", marginBottom: 8 }}>
-                生物机制热点检视器（切换联动舞台聚光与参数）
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#475569" }}>
+                  生物机制热点检视器（{syncHotspotStage ? "切换联动舞台阶段时间" : "已锁定当前帧"}）
+                </div>
+                <button
+                  type="button"
+                  data-testid="hotspot-stage-sync-btn"
+                  className={`btn ${syncHotspotStage ? "active" : ""}`}
+                  style={{ fontSize: 11, padding: "3px 8px" }}
+                  onClick={() => setSyncHotspotStage((v) => !v)}
+                >
+                  {syncHotspotStage ? "切热点跳阶段：开启" : "切热点跳阶段：锁定当前帧"}
+                </button>
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
                 {(["ribosome", "mrna", "trna", "atp"] as const).map((hid) => (
@@ -823,7 +844,7 @@ export function App() {
                         ? { background: HOTSPOT_INFO[hid].color, borderColor: HOTSPOT_INFO[hid].color, color: "#ffffff" }
                         : undefined
                     }
-                    onClick={() => setSelectedHotspot(hid)}
+                    onClick={() => selectHotspot(hid)}
                   >
                     {hid.toUpperCase()}
                   </button>
