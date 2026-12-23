@@ -1,39 +1,37 @@
 :root {
-  --bg-navy: #081221;
+  --navy: #081221;
   --surface: #f8fafc;
   --card: #ffffff;
   --border: #e2e8f0;
   --blue: #2563eb;
   --teal: #0d9488;
-  --amber: #f59e0b;
   --violet: #7c3aed;
+  --amber: #f59e0b;
+  --text: #0f172a;
+  --muted: #475569;
 }
 
 * {
   box-sizing: border-box;
 }
 
-html,
 body {
   margin: 0;
-  padding: 0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: var(--surface);
-  color: #0f172a;
-  font-family: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  line-height: 1.5;
+  color: var(--text);
   overflow-x: clip;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .header-bar {
-  background: var(--bg-navy);
-  color: #ffffff;
+  background: var(--navy);
+  color: #f8fafc;
   padding: 16px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid #1e293b;
 }
 
 .header-inner {
@@ -42,35 +40,53 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   flex-wrap: wrap;
-  gap: 12px;
 }
 
 .page-wrap {
   max-width: 1320px;
   margin: 0 auto;
-  padding: 20px 24px 48px;
+  padding: 20px 24px 36px;
 }
 
 .hud-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .stage-layout {
   display: grid;
-  grid-template-columns: 1.65fr 1fr;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
   gap: 18px;
   align-items: stretch;
+}
+
+.svg-stage-card {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.controls-card {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.right-rail {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
 }
 
 .stage-bookmarks {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
-  margin-top: 12px;
 }
 
 .stage-bookmarks .btn {
@@ -103,7 +119,7 @@ body {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 18px;
+  padding: 16px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
@@ -130,6 +146,16 @@ body {
   color: #ffffff;
 }
 
+.spotlight-dim {
+  opacity: 0.34;
+  transition: opacity 0.22s ease;
+}
+
+.spotlight-focus {
+  opacity: 1;
+  transition: opacity 0.22s ease;
+}
+
 .hotspot-pulse {
   animation: ringPulse 1.4s ease-in-out infinite;
 }
@@ -141,12 +167,12 @@ body {
 @keyframes ringPulse {
   0%,
   100% {
-    opacity: 0.9;
+    opacity: 0.95;
     stroke-width: 3;
   }
   50% {
-    opacity: 0.35;
-    stroke-width: 6;
+    opacity: 0.4;
+    stroke-width: 6.5;
   }
 }
 
@@ -158,6 +184,22 @@ body {
 
   .stage-layout {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .svg-stage-card,
+  .controls-card,
+  .right-rail {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .svg-stage-card {
+    position: sticky;
+    top: 6px;
+    z-index: 30;
+    padding: 8px;
+    box-shadow: 0 10px 26px rgba(8, 18, 33, 0.2);
   }
 
   .stage-bookmarks {

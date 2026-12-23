@@ -1,7 +1,7 @@
 # 原始需求与多轮需求演进（BioSynth Helix · 交互式 SVG 矢量绘制与时间线动画实验室）
 
 > 题型：`Visual Coding — SVG 与动画题`（S-B1-04）  
-> 模拟面向科普教育与生物科技展示平台的多轮 SVG 矢量编排与交互式时间线动画开发委托（共 3 轮演进）。
+> 模拟面向科普教育与生物科技展示平台的多轮 SVG 矢量编排与交互式时间线动画开发委托（共 3 轮演进，输入数据由 `02_assets/tokens.json` 与 `02_assets/translation_sequence.json` 驱动）。
 
 ---
 
@@ -21,8 +21,9 @@
 
 评审团队希望访客不仅观看动画，还能直接与 SVG 图元交互调试并导出矢量帧：
 
-1. **可点击 SVG 器官热点触发器**：
-   - 为舞台上的核心组件（`mRNA Ribbon`、`Ribosome Core`、`tRNA Arm`、`ATP Channel`）绑定悬停高亮光圈与点击选中事件，点击后触发对应组件局部高亮脉冲动画并在右侧「生物机制检视器」面板动态切换科学解释卡片与定量坐标参数。
+1. **可点击 SVG 器官热点触发器与聚光瞄准系统（Spotlight + 实时参数联动）**：
+   - 为舞台上的核心组件（`mRNA Ribbon`、`Ribosome Core`、`tRNA Arm`、`ATP Channel`）绑定悬停与点击事件，开启「热点聚光」时未选中组件自动降亮度（`34%` 聚光对比），选中组件触发脉冲光环、工程角标准星（Target Reticle）与舞台左上角动态追踪标签（`FOCUS: ...`）；
+   - 右侧「生物机制热点检视器」同步整卡主题染色、内嵌专属动态 SVG 示意图（`HotspotMiniDiagram`）、3 项随时间轴实时跳变的定量参数胶囊（中心坐标 X、摆角 θ、推进度等），且在 `390×844` 移动端保持顶部 SVG 舞台吸顶（`position: sticky`），手机端切换下方热点或图层时舞台同屏立即可见。
 2. **图层可见性开关（Stage Layer Toggles）**：
    - 新增 3 个独立 SVG `<g>` 图层复选/切换按钮：`氢键网络（Hydrogen Bonds）`、`能量矢量箭头（Energy Vectors）`、`几何标注网格（Annotation Grid）`，点击立即控制对应 SVG `<g>` 图层的显隐状态。
 3. **当前帧纯 SVG 源码导出 + 关键帧规格 JSON 导出**：

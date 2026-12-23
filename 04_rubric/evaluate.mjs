@@ -42,8 +42,9 @@ async function run() {
   };
 
   const tokParity = sha256(path.join(ROOT, "02_assets/tokens.json")) === sha256(path.join(SOL_DIR, "src/tokens.json"));
+  const seqParity = sha256(path.join(ROOT, "02_assets/translation_sequence.json")) === sha256(path.join(SOL_DIR, "src/translation_sequence.json"));
   const svgParity = sha256(path.join(ROOT, "02_assets/diagrams/storyboard.svg")) === sha256(path.join(SOL_DIR, "public/diagrams/storyboard.svg"));
-  record("Q-10", tokParity && svgParity, `tok=${tokParity}, svg=${svgParity}`);
+  record("Q-10", tokParity && seqParity && svgParity, `tok=${tokParity}, seq=${seqParity}, svg=${svgParity}`);
   let buildOk = false;
   try {
     execSync("npm run typecheck && npm run build", { cwd: SOL_DIR, stdio: "pipe" });
@@ -117,6 +118,11 @@ async function run() {
       return { hdrContrast: ratio(hdr.color, hdr.backgroundColor), bodyContrast: ratio(body.color, body.backgroundColor) };
     });
     const inspBorderInit = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
+    const hasMiniSvg = (await page.getByTestId("inspector-mini-svg").count()) === 1;
+    const liveChipsInit = await page.locator('[data-testid="inspector-live-metrics"] > span').count();
+    const focusCalloutInit = await page.locator("[data-svg-focus-callout]").textContent();
+    const dimCountInit = await page.locator("#main-biosynth-svg [data-hotspot].spotlight-dim").count();
+    const focusCountInit = await page.locator("#main-biosynth-svg [data-hotspot].spotlight-focus").count();
 
     record("V-02", Boolean(hudTime && hudLayers), `${hudTime}/${hudLayers}`);
     const noSvgOverlap = await page.evaluate(() => {
@@ -128,13 +134,14 @@ async function run() {
       const trna = texts.find((t) => (t.textContent || "").trim() === "tRNA")?.getBoundingClientRect();
       const atp = texts.find((t) => (t.textContent || "").trim() === "ATP")?.getBoundingClientRect();
       const vec = texts.find((t) => (t.textContent || "").includes("TRANSLOCATION"))?.getBoundingClientRect();
+      const focusPill = svg.querySelector("[data-svg-focus-callout]")?.getBoundingClientRect();
       const hits = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      return Boolean(r60 && r40 && trna && atp && vec && !hits(r60, trna) && !hits(r40, r60) && !hits(trna, atp) && !hits(vec, r40));
+      return Boolean(r60 && r40 && trna && atp && vec && focusPill && !hits(r60, trna) && !hits(r40, r60) && !hits(trna, atp) && !hits(vec, r40) && !hits(focusPill, r60));
     });
     record("V-03", (await page.locator("#main-biosynth-svg").count()) === 1 && noSvgOverlap, `svgPresent=true, noLabelOverlap=${noSvgOverlap}`);
     record("V-04", peptideCircles4s === 4, `peptideCircles4s=${peptideCircles4s}`);
-    record("V-05", hasHotspotPulse, `pulse=${hasHotspotPulse}`);
-    record("V-08", inspBorderInit.includes("13, 148, 136"), `inspectorBorder=${inspBorderInit}`);
+    record("V-05", hasHotspotPulse && dimCountInit === 3 && focusCountInit === 1 && Boolean(focusCalloutInit?.includes("80S RIBOSOME")), `pulse=${hasHotspotPulse}, dim=${dimCountInit}, callout=${focusCalloutInit}`);
+    record("V-08", inspBorderInit.includes("13, 148, 136") && hasMiniSvg && liveChipsInit === 3, `border=${inspBorderInit}, miniSvg=${hasMiniSvg}, chips=${liveChipsInit}`);
     record("V-09", (await page.locator("[data-stage-bookmark]").count()) === 5, "5 stage bookmarks present");
     record("V-12", contrastStats.hdrContrast >= 4.5 && contrastStats.bodyContrast >= 4.5, `hdr=${contrastStats.hdrContrast}:1, body=${contrastStats.bodyContrast}:1`);
     record(
@@ -300,19 +307,24 @@ async function run() {
       `peps=${maxPeps}, amino=${maxPeptideLabels.join(",")}, erf1=${hasErf1At8}, pill=${topSignalText}, prog=${maxProg}`,
     );
 
-    // Click SVG hotspots (tRNA + ATP + mRNA + Ribosome) + inspector button (F-06, F-07)
+    // Click SVG hotspots (tRNA + ATP + mRNA + Ribosome) + inspector button + Spotlight shift verification (F-06, F-07)
     await page.locator('#main-biosynth-svg [data-hotspot="trna"]').click();
     const inspTrna = await page.getByTestId("inspector-title").textContent();
+    const calloutTrna = await page.locator("[data-svg-focus-callout]").textContent();
+    const trnaFocused = await page.locator('#main-biosynth-svg [data-hotspot="trna"]').evaluate((el) => el.classList.contains("spotlight-focus"));
+    const ribDimmedOnTrna = await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').evaluate((el) => el.classList.contains("spotlight-dim"));
     await page.locator('#main-biosynth-svg [data-hotspot="atp"]').click();
     const inspAtp = await page.getByTestId("inspector-title").textContent();
+    const calloutAtp = await page.locator("[data-svg-focus-callout]").textContent();
     await page.locator('#main-biosynth-svg [data-hotspot="mrna"]').click({ position: { x: 120, y: 40 } });
     const inspSvgMrna = await page.getByTestId("inspector-title").textContent();
     await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').click();
     const inspSvgRib = await page.getByTestId("inspector-title").textContent();
     await page.locator('[data-hotspot-btn="mrna"]').click();
     const inspMrna = await page.getByTestId("inspector-title").textContent();
-    record("F-06", Boolean(inspTrna?.includes("tRNA") && inspAtp?.includes("ATP") && inspSvgMrna?.includes("mRNA") && inspSvgRib?.includes("核糖体")), `trna=${inspTrna}, atp=${inspAtp}, mrna=${inspSvgMrna}, rib=${inspSvgRib}`);
-    record("F-07", Boolean(inspMrna && inspMrna.includes("mRNA")), `inspMrna=${inspMrna}`);
+    const calloutMrna = await page.locator("[data-svg-focus-callout]").textContent();
+    record("F-06", Boolean(inspTrna?.includes("tRNA") && trnaFocused && ribDimmedOnTrna && calloutTrna?.includes("tRNA ARM") && inspAtp?.includes("ATP") && calloutAtp?.includes("ATP/GTP") && inspSvgMrna?.includes("mRNA") && inspSvgRib?.includes("核糖体")), `trna=${inspTrna}(dim=${ribDimmedOnTrna}), atp=${inspAtp}, mrna=${inspSvgMrna}`);
+    record("F-07", Boolean(inspMrna?.includes("mRNA") && calloutMrna?.includes("mRNA STRAND")), `inspMrna=${inspMrna}, callout=${calloutMrna}`);
 
     // Layer toggles (F-08, F-09, F-10, V-07, Q-06)
     await page.locator('[data-layer-toggle="bonds"]').click();
@@ -357,7 +369,7 @@ async function run() {
           dataTimeSec: svg.getAttribute("data-time-sec"),
           dataStage: svg.getAttribute("data-stage"),
           dataReducedMotion: svg.getAttribute("data-reduced-motion"),
-          gridText: svg.querySelector('#layer-grid text')?.textContent || "",
+          gridText: svg.querySelector('#layer-grid')?.textContent || "",
           peptideCount: svg.querySelectorAll("[data-peptide-node]").length,
           ribTransform: tr,
           ribX: m ? Number(Number(m[1]).toFixed(2)) : null,
@@ -485,8 +497,19 @@ async function run() {
       layers: { bonds: false, vectors: true, grid: true },
       reducedMotion: true,
     });
-    // Restore bonds layer ON for clean visual showcase screenshot 03
+    // Restore bonds layer ON + focus ATP hotspot & verify zero overlap on 8.00s focus callout vs peptide chain
     await page.locator('[data-layer-toggle="bonds"]').click();
+    await page.locator('[data-hotspot-btn="atp"]').click();
+    const noEndOverlap = await page.evaluate(() => {
+      const svg = document.getElementById("main-biosynth-svg");
+      const pep = svg?.querySelector("#peptide-chain")?.getBoundingClientRect();
+      const focus = svg?.querySelector("[data-svg-focus-callout]")?.getBoundingClientRect();
+      const hits = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      return Boolean(pep && focus && !hits(pep, focus));
+    });
+    if (!noEndOverlap) {
+      throw new Error("End-frame focus callout overlapped peptide chain");
+    }
     await page.screenshot({ path: path.join(ssDir, "03_atp_hotspot_reduced_motion.png"), fullPage: false });
 
     record(
@@ -500,7 +523,7 @@ async function run() {
       `p146Stage=${paused146Export.svgAst.dataStage}@${paused146Export.svgAst.dataTimeSec}, mid=${midExport.specJson.activeCodon?.code}(peps=${midExport.svgAst.peptideCount}), end=${endToggledExport.specJson.activeCodon?.code}(bonds=${endToggledExport.svgAst.hasBondsLayer},reduced=${endToggledExport.svgAst.dataReducedMotion})`,
     );
 
-    // Mobile 390x844
+    // Mobile 390x844 + sticky SVG verification when scrolling to click hotspot inspector
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobPage = await mobCtx.newPage();
     mobPage.on("console", (msg) => {
@@ -508,14 +531,22 @@ async function run() {
     });
     mobPage.on("pageerror", (err) => pageErrors.push(String(err)));
     await mobPage.goto(baseUrl, { waitUntil: "networkidle" });
-    const mobMetrics = await mobPage.evaluate(() => ({
-      scrollW: document.documentElement.scrollWidth,
-      innerW: window.innerWidth,
-    }));
     await mobPage.screenshot({ path: path.join(ssDir, "04_mobile_390.png"), fullPage: false });
+    await mobPage.locator('[data-hotspot-btn="trna"]').scrollIntoViewIfNeeded();
+    await mobPage.locator('[data-hotspot-btn="trna"]').click();
+    const mobMetrics = await mobPage.evaluate(() => {
+      const svgBox = document.querySelector(".svg-stage-card")?.getBoundingClientRect();
+      return {
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+        stickyTop: svgBox ? Math.round(svgBox.top) : -1,
+        selectedAttr: document.getElementById("main-biosynth-svg")?.getAttribute("data-selected-hotspot"),
+      };
+    });
+    await mobPage.screenshot({ path: path.join(ssDir, "05_mobile_sticky_trna.png"), fullPage: false });
     await mobCtx.close();
 
-    record("V-11", mobMetrics.scrollW <= mobMetrics.innerW, `mobScrollW=${mobMetrics.scrollW}/${mobMetrics.innerW}`);
+    record("V-11", mobMetrics.scrollW <= mobMetrics.innerW && mobMetrics.stickyTop >= 0 && mobMetrics.stickyTop <= 30 && mobMetrics.selectedAttr === "trna", `mobScrollW=${mobMetrics.scrollW}/${mobMetrics.innerW}, stickyTop=${mobMetrics.stickyTop}, hotspot=${mobMetrics.selectedAttr}`);
     record(
       "Q-08",
       deskMetrics.scrollW <= deskMetrics.innerW && mobMetrics.scrollW <= mobMetrics.innerW,

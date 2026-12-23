@@ -1,93 +1,80 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import tokens from "./tokens.json";
+import seqData from "./translation_sequence.json";
 
 type HotspotId = "mrna" | "ribosome" | "trna" | "atp";
 
-const HOTSPOT_INFO: Record<HotspotId, { title: string; titleEn: string; role: string; metric: string; color: string }> = {
-  mrna: {
-    title: "mRNA 编码骨架链",
-    titleEn: "mRNA Coding Ribbon",
-    role: "以每阶段步进 5′-3′ 方向滑动通过核糖体位点，通过 stroke-dashoffset 表现密码子读取位移。",
-    metric: "密码子跨度：24 nt · 动态推进 0%–100%",
-    color: "#2563EB",
-  },
-  ribosome: {
-    title: "核糖体大小亚基核心",
-    titleEn: "Ribosome Core Subunits",
-    role: "提供 A/P/E 三位点精密催化腔体，按关键帧周期平滑上下夹合完成肽键催化。",
-    metric: "组装复合体：80S (60S+40S) · 脉冲响应光环",
-    color: "#0D9488",
-  },
-  trna: {
-    title: "tRNA 转运臂",
-    titleEn: "tRNA Delivery Arm",
-    role: "携带活化的氨基酸分子旋转停靠至 A 位点，并在转肽完成后周期摆动脱离。",
-    metric: "摆角区间：-22° 至 +14°",
-    color: "#7C3AED",
-  },
-  atp: {
-    title: "GTP/ATP 供能粒子通道",
-    titleEn: "ATP/GTP Energy Conduit",
-    role: "向核糖体移位（Translocation）与肽键延伸阶段释放高能磷酸键能量脉冲。",
-    metric: "耗能系数：2 GTP + 1 ATP / 肽键",
-    color: "#F59E0B",
-  },
-};
-
 type TrackCodon =
-  | { code: string; kind: "amino_acid"; aa: string; releaseFactor: null; color: string }
-  | { code: "UGA"; kind: "stop_codon"; aa: null; releaseFactor: "eRF1"; color: string };
+  | { code: string; kind: "amino_acid"; aa: string; fullName: string; massDa: number; releaseFactor: null; color: string }
+  | { code: "UGA"; kind: "stop_codon"; aa: null; fullName: string; massDa: null; releaseFactor: "eRF1"; color: string };
 
-const CODING_CODONS: Extract<TrackCodon, { kind: "amino_acid" }>[] = [
-  { code: "AUG", kind: "amino_acid", aa: "Met", releaseFactor: null, color: "#8B5CF6" },
-  { code: "GCU", kind: "amino_acid", aa: "Ala", releaseFactor: null, color: "#6366F1" },
-  { code: "UAC", kind: "amino_acid", aa: "Tyr", releaseFactor: null, color: "#EC4899" },
-  { code: "CGC", kind: "amino_acid", aa: "Arg", releaseFactor: null, color: "#7C3AED" },
-  { code: "AAC", kind: "amino_acid", aa: "Asn", releaseFactor: null, color: "#0EA5E9" },
-  { code: "UGG", kind: "amino_acid", aa: "Trp", releaseFactor: null, color: "#14B8A6" },
-  { code: "GAA", kind: "amino_acid", aa: "Glu", releaseFactor: null, color: "#A855F7" },
-  { code: "CAG", kind: "amino_acid", aa: "Gln", releaseFactor: null, color: "#3B82F6" },
-];
-
-const STOP_CODON: Extract<TrackCodon, { kind: "stop_codon" }> = {
-  code: "UGA",
-  kind: "stop_codon",
-  aa: null,
-  releaseFactor: "eRF1",
-  color: "#F59E0B",
-};
+const CODING_CODONS = seqData.codingCodons as Extract<TrackCodon, { kind: "amino_acid" }>[];
+const STOP_CODON = seqData.stopCodon as Extract<TrackCodon, { kind: "stop_codon" }>;
 const MRNA_TRACK: TrackCodon[] = [...CODING_CODONS, STOP_CODON];
-
-const STAGE_SUMMARIES: Record<string, { zh: string; sites: { e: string; p: string; a: string } }> = {
-  Initiation: {
-    zh: "40S 亚基识别 5′ 端帽子与 AUG 起始密码子，60S 亚基合拢建立完整翻译腔。",
-    sites: { e: "空置", p: "Met-tRNAi", a: "待位" },
-  },
-  Docking: {
-    zh: "氨酰-tRNA 在真核延伸因子 eEF1A·GTP 引导下精确校验反密码子并停靠进入 A 位点。",
-    sites: { e: "空置", p: "肽酰基链", a: "氨酰-tRNA" },
-  },
-  PeptideBond: {
-    zh: "肽酰转移酶催化活性中心触发转肽反应，新生多肽链共价连接并延伸。",
-    sites: { e: "准备释放", p: "转肽转移", a: "延伸肽链" },
-  },
-  Translocation: {
-    zh: "eEF2 水解 GTP 驱动核糖体沿 mRNA 5′→3′ 精确移位 3 个核苷酸。",
-    sites: { e: "脱酰离开", p: "肽酰-tRNA", a: "开放可读" },
-  },
-  Termination: {
-    zh: "真核释放因子 eRF1 识别 UGA 终止密码子，完整多肽链经出口通道释放并解离复合物。",
-    sites: { e: "清空", p: "链释放", a: "eRF1" },
-  },
-};
+const STAGE_SUMMARIES = seqData.stageDetails as Record<string, { zh: string; sites: { e: string; p: string; a: string } }>;
+const HOTSPOT_INFO = seqData.hotspots as Record<
+  HotspotId,
+  { title: string; titleEn: string; role: string; metric: string; color: string; bgTint: string }
+>;
 
 const DURATION = tokens.timeline.durationSec;
+
+function HotspotMiniDiagram({ hotspot, angleDeg, progressPct }: { hotspot: HotspotId; angleDeg: number; progressPct: number }) {
+  if (hotspot === "ribosome") {
+    return (
+      <svg data-testid="inspector-mini-svg" width="54" height="54" viewBox="0 0 60 60" aria-hidden="true">
+        <rect width="60" height="60" rx="10" fill="#0F172A" />
+        <path d="M 10 31 C 10 13, 50 13, 50 31 Z" fill="#1E3A4C" stroke="#2DD4BF" strokeWidth="2.5" />
+        <rect x="18" y="21" width="6" height="7" rx="1.5" fill="#5EEAD4" opacity="0.8" />
+        <rect x="27" y="21" width="6" height="7" rx="1.5" fill="#5EEAD4" />
+        <rect x="36" y="21" width="6" height="7" rx="1.5" fill="#5EEAD4" opacity="0.8" />
+        <ellipse cx="30" cy="40" rx="18" ry="8" fill="#162844" stroke="#38BDF8" strokeWidth="2.2" />
+      </svg>
+    );
+  }
+  if (hotspot === "mrna") {
+    return (
+      <svg data-testid="inspector-mini-svg" width="54" height="54" viewBox="0 0 60 60" aria-hidden="true">
+        <rect width="60" height="60" rx="10" fill="#0F172A" />
+        <path d="M 6 32 Q 18 18 30 32 T 54 32" fill="none" stroke="#38BDF8" strokeWidth="4.5" strokeLinecap="round" />
+        <rect x="11" y="38" width="12" height="9" rx="2.5" fill="#1E3A8A" stroke="#60A5FA" strokeWidth="1.2" />
+        <rect x="26" y="38" width="12" height="9" rx="2.5" fill="#2563EB" stroke="#93C5FD" strokeWidth="1.5" />
+        <text x="30" y="16" textAnchor="middle" fill="#BAE6FD" fontFamily="monospace" fontSize="9" fontWeight="800">
+          {progressPct}%
+        </text>
+      </svg>
+    );
+  }
+  if (hotspot === "trna") {
+    return (
+      <svg data-testid="inspector-mini-svg" width="54" height="54" viewBox="0 0 60 60" aria-hidden="true">
+        <rect width="60" height="60" rx="10" fill="#0F172A" />
+        <g transform={`translate(24, 44) rotate(${angleDeg * 0.6})`}>
+          <path d="M -5 0 L 5 0 M 0 0 L 6 -22 L 18 -28" fill="none" stroke="#A78BFA" strokeWidth="4.5" strokeLinecap="round" />
+          <circle cx="19" cy="-29" r="6" fill="#7C3AED" stroke="#F5F3FF" strokeWidth="1.5" />
+        </g>
+        <path d="M 10 46 A 20 20 0 0 1 28 24" fill="none" stroke="#DDD6FE" strokeDasharray="2 2" strokeWidth="1.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg data-testid="inspector-mini-svg" width="54" height="54" viewBox="0 0 60 60" aria-hidden="true">
+      <rect width="60" height="60" rx="10" fill="#0F172A" />
+      <circle cx="30" cy="30" r="21" fill="none" stroke="#FCD34D" strokeDasharray="4 3" strokeWidth="1.6" />
+      <circle cx="30" cy="30" r="12" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="2" />
+      <text x="30" y="33.5" textAnchor="middle" fill="#081221" fontFamily="monospace" fontSize="9.5" fontWeight="800">
+        ATP
+      </text>
+    </svg>
+  );
+}
 
 export function App() {
   const [timeSec, setTimeSec] = useState<number>(4.0);
   const [playing, setPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<number>(1);
   const [selectedHotspot, setSelectedHotspot] = useState<HotspotId>("ribosome");
+  const [spotlightMode, setSpotlightMode] = useState<boolean>(true);
   const [showBonds, setShowBonds] = useState<boolean>(true);
   const [showVectors, setShowVectors] = useState<boolean>(true);
   const [showGrid, setShowGrid] = useState<boolean>(true);
@@ -141,12 +128,18 @@ export function App() {
   const isTermination = currentStage.id === "Termination";
   const stageMeta = STAGE_SUMMARIES[currentStage.id] ?? STAGE_SUMMARIES.Initiation;
 
-  // Derived SVG procedural transforms
+  // Derived SVG procedural transforms + stage-distinct conformations
   const ribosomeX = 280 + progress * 240;
   const trnaAngle = -22 + Math.sin(progress * Math.PI * 4) * 18;
   const dashOffset = -(progress * 260);
-  const subunitGap = Math.abs(Math.sin(progress * Math.PI * 5)) * 10;
-  const catalyticGlow = currentStage.id === "PeptideBond" || currentStage.id === "Docking" ? 1 : 0.45;
+  const baseGap = Math.abs(Math.sin(progress * Math.PI * 5)) * 8;
+  const subunitGap =
+    currentStage.id === "Initiation"
+      ? 14
+      : currentStage.id === "Termination"
+        ? 11
+        : baseGap;
+  const catalyticGlow = currentStage.id === "PeptideBond" ? 1.35 : currentStage.id === "Docking" ? 0.95 : 0.45;
   const energyPulseT = (progress * 4) % 1;
 
   const peptidePoints = useMemo(() => {
@@ -190,6 +183,8 @@ export function App() {
       timeSec: Number(timeSec.toFixed(2)),
       stage: currentStage.id,
       activeCodon,
+      selectedHotspot,
+      spotlightMode,
       peptideCount,
       aminoAcids: peptidePoints.map((pt) => pt.codon.aa),
       terminationFactorActive: isTermination,
@@ -209,6 +204,26 @@ export function App() {
   };
 
   const info = HOTSPOT_INFO[selectedHotspot];
+  const focusClass = (id: HotspotId) =>
+    !spotlightMode ? "spotlight-focus" : selectedHotspot === id ? "spotlight-focus" : "spotlight-dim";
+
+  const focusCalloutLabel =
+    selectedHotspot === "ribosome"
+      ? `FOCUS: 80S RIBOSOME · X=${Math.round(ribosomeX)} · GAP=${subunitGap.toFixed(0)}px`
+      : selectedHotspot === "mrna"
+        ? `FOCUS: mRNA STRAND · ${mrnaPct}% · ${activeCodon.code}`
+        : selectedHotspot === "trna"
+          ? `FOCUS: tRNA ARM · θ=${trnaAngle.toFixed(1)}° · A-SITE`
+          : "FOCUS: ATP/GTP CONDUIT · ΔG=-30.5 kJ/mol";
+
+  const inspectorMetrics: string[] =
+    selectedHotspot === "ribosome"
+      ? [`中心坐标 X: ${ribosomeX.toFixed(0)} px`, `亚基间隙: ${subunitGap.toFixed(1)} px`, `阶段腔室: ${currentStage.id}`]
+      : selectedHotspot === "mrna"
+        ? [`推进进度: ${mrnaPct}%`, `活跃密码子: ${activeCodon.code}`, `序列跨度: 27 nt`]
+        : selectedHotspot === "trna"
+          ? [`旋转摆角: ${trnaAngle.toFixed(1)}°`, `停靠位点: ${stageMeta.sites.a}`, `氨基酸总数: ${peptideCount}/8`]
+          : [`脉冲相位: ${energyPulseT.toFixed(2)}`, `供能速率: 2 GTP+ATP`, `方向: ATP→A位点`];
 
   return (
     <div data-reduced-motion={reducedMotion ? "true" : "false"} style={{ minHeight: "100vh" }}>
@@ -217,10 +232,18 @@ export function App() {
           <div>
             <div style={{ fontSize: 18, fontWeight: 800 }}>BioSynth Helix · 交互式 SVG 分子装配动画实验室</div>
             <div style={{ fontSize: 12, color: "#94A3B8" }}>
-              Procedural SVG Keyframe Timeline, Hotspot Inspection &amp; Pure Vector Snapshot Export
+              Procedural SVG Keyframe Timeline, Hotspot Spotlight &amp; Pure Vector Snapshot Export
             </div>
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              data-testid="spotlight-toggle-btn"
+              className={`btn ${spotlightMode ? "active" : ""}`}
+              onClick={() => setSpotlightMode((v) => !v)}
+            >
+              {spotlightMode ? "热点聚光：开启" : "热点聚光：关闭"}
+            </button>
             <button
               type="button"
               data-testid="reduced-motion-btn"
@@ -275,8 +298,8 @@ export function App() {
         </section>
 
         <section className="stage-layout">
-          {/* SVG Stage + Scrubber */}
-          <div className="card" style={{ padding: 18, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          {/* Card 1: Sticky-on-Mobile SVG Stage */}
+          <div className="card svg-stage-card">
             <svg
               ref={svgRef}
               id="main-biosynth-svg"
@@ -284,6 +307,8 @@ export function App() {
               viewBox="0 0 900 480"
               data-time-sec={timeSec.toFixed(2)}
               data-stage={currentStage.id}
+              data-selected-hotspot={selectedHotspot}
+              data-spotlight={spotlightMode ? "true" : "false"}
               data-reduced-motion={reducedMotion ? "true" : "false"}
               style={{ width: "100%", height: "auto", display: "block", borderRadius: 12, background: "#081221" }}
             >
@@ -307,18 +332,18 @@ export function App() {
                   <stop offset="100%" stopColor="#0B1526" />
                 </linearGradient>
                 <radialGradient id="atpGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.55" />
+                  <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.7" />
                   <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
                 </radialGradient>
                 <radialGradient id="pocketGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#2DD4BF" stopOpacity={0.35 * catalyticGlow} />
+                  <stop offset="0%" stopColor="#2DD4BF" stopOpacity={Math.min(0.65, 0.35 * catalyticGlow)} />
                   <stop offset="100%" stopColor="#0D9488" stopOpacity="0" />
                 </radialGradient>
               </defs>
 
               <rect width="900" height="480" rx="12" fill="url(#stageGlow)" />
 
-              {/* Top telemetry bar inside SVG */}
+              {/* Top-right Codon Telemetry Capsule */}
               <g>
                 <rect x="608" y="16" width="268" height="30" rx="15" fill="#0F1E36" stroke="#1E3A5F" strokeWidth="1" />
                 <circle cx="626" cy="31" r="5" fill={activeCodon.color} />
@@ -329,44 +354,91 @@ export function App() {
                 </text>
               </g>
 
-              {/* Toggleable Layer 1: Annotation Grid */}
+              {/* Top-right Active Focus Callout Chip (below codon capsule, zero peptide collision) */}
+              <g data-svg-focus-callout={selectedHotspot}>
+                <rect x="576" y="52" width="300" height="26" rx="13" fill="#0F1E36" stroke={info.color} strokeWidth="1.6" />
+                <circle cx="592" cy="65" r="4.5" fill={info.color} />
+                <text x="603" y="69" fill="#F8FAFC" fontFamily="monospace" fontSize="11" fontWeight="700">
+                  {focusCalloutLabel}
+                </text>
+              </g>
+
+              {/* Toggleable Layer 1: High-Contrast Coordinate Calibration Grid */}
               {showGrid && (
-                <g id="layer-grid" data-svg-layer="grid" pointerEvents="none" stroke="#1E293B" strokeWidth="1" opacity="0.85">
+                <g id="layer-grid" data-svg-layer="grid" pointerEvents="none">
+                  <rect x="18" y="12" width="864" height="456" rx="8" fill="none" stroke="#334155" strokeWidth="1.2" strokeDasharray="6 4" />
                   {[120, 240, 360].map((y) => (
-                    <line key={`hy-${y}`} x1="24" y1={y} x2="876" y2={y} strokeDasharray="4 4" />
+                    <g key={`hy-${y}`}>
+                      <line x1="20" y1={y} x2="880" y2={y} stroke="#334155" strokeWidth="1.15" strokeDasharray="5 5" />
+                      <text x="24" y={y - 5} fill="#64748B" fontFamily="monospace" fontSize="10.5" fontWeight="700">
+                        Y={y}
+                      </text>
+                    </g>
                   ))}
                   {[180, 360, 540, 720].map((x) => (
-                    <line key={`vx-${x}`} x1={x} y1="24" x2={x} y2="456" strokeDasharray="4 4" />
+                    <g key={`vx-${x}`}>
+                      <line x1={x} y1="20" x2={x} y2="462" stroke="#334155" strokeWidth="1.15" strokeDasharray="5 5" />
+                      <text x={x + 4} y="460" fill="#64748B" fontFamily="monospace" fontSize="10.5" fontWeight="700">
+                        X={x}
+                      </text>
+                    </g>
                   ))}
-                  <text x="32" y="36" fill="#94A3B8" fontFamily="monospace" fontSize="12.5">
+                  {/* Live Ribosome X-Axis Tracker Line */}
+                  <line x1={ribosomeX} y1="48" x2={ribosomeX} y2="452" stroke="#14B8A6" strokeWidth="1" strokeDasharray="2 4" opacity="0.55" />
+                  <text x="28" y="36" fill="#CBD5E1" fontFamily="monospace" fontSize="12.5" fontWeight="700">
                     BIOSYNTH COORDINATE GRID · t={timeSec.toFixed(2)}s · STAGE={currentStage.id.toUpperCase()}
                   </text>
                 </g>
               )}
 
-              {/* Toggleable Layer 2: Hydrogen Bonds & Nucleotide Ticks */}
+              {/* Toggleable Layer 2: High-Contrast Hydrogen Bond Rung Network */}
               {showBonds && (
                 <g id="layer-bonds" data-svg-layer="bonds" pointerEvents="none">
-                  {Array.from({ length: 14 }, (_, idx) => {
-                    const bx = 86 + idx * 56;
+                  {Array.from({ length: 16 }, (_, idx) => {
+                    const bx = 78 + idx * 50;
                     const by = 294 + Math.sin(idx * 0.72 + progress * 6) * 14;
                     return (
                       <g key={idx}>
-                        <line x1={bx} y1={by - 18} x2={bx} y2={by + 18} stroke="#06B6D4" strokeWidth="2" strokeDasharray="3 3" opacity="0.7" />
-                        <circle cx={bx} cy={by - 18} r="2.5" fill="#67E8F9" />
+                        <line x1={bx} y1={by - 24} x2={bx} y2={by + 24} stroke="#22D3EE" strokeWidth="2.6" strokeDasharray="4 3" opacity="0.92" />
+                        <circle cx={bx} cy={by - 24} r="3.4" fill="#67E8F9" />
+                        <circle cx={bx} cy={by + 24} r="2.6" fill="#06B6D4" />
                       </g>
                     );
                   })}
+                  {/* Triple Watson-Crick Hydrogen Bond Bridges inside Decoding Pocket */}
+                  {[-10, 0, 10].map((dx) => (
+                    <line
+                      key={`wb-${dx}`}
+                      x1={ribosomeX + 40 + dx}
+                      y1="234"
+                      x2={ribosomeX + 40 + dx}
+                      y2="294"
+                      stroke="#67E8F9"
+                      strokeWidth="2.4"
+                      strokeDasharray="3 2"
+                    />
+                  ))}
                 </g>
               )}
 
               {/* Interactive Hotspot: mRNA Coding Ribbon */}
               <g
                 data-hotspot="mrna"
+                className={focusClass("mrna")}
                 style={{ cursor: "pointer" }}
                 onClick={() => setSelectedHotspot("mrna")}
               >
-                <rect x="26" y="256" width="848" height="106" fill="transparent" />
+                <rect x="26" y="256" width="848" height="108" fill="transparent" />
+                {selectedHotspot === "mrna" && (
+                  <path
+                    d="M56 296 C 200 256, 320 332, 460 294 C 600 256, 720 326, 844 288"
+                    fill="none"
+                    stroke="#38BDF8"
+                    strokeWidth="24"
+                    strokeLinecap="round"
+                    opacity="0.28"
+                  />
+                )}
                 <path
                   d="M56 296 C 200 256, 320 332, 460 294 C 600 256, 720 326, 844 288"
                   fill="none"
@@ -378,13 +450,13 @@ export function App() {
                   d="M56 296 C 200 256, 320 332, 460 294 C 600 256, 720 326, 844 288"
                   fill="none"
                   stroke="url(#mrnaGrad)"
-                  strokeWidth="9"
+                  strokeWidth="9.5"
                   strokeLinecap="round"
                   strokeDasharray="24 10"
                   strokeDashoffset={dashOffset}
                 />
                 {/* Polarity badges */}
-                <rect x="26" y="281" width="28" height="22" rx="5" fill="#1D4ED8" />
+                <rect x="26" y="281" width="28" height="22" rx="5" fill="#1D4ED8" stroke={currentStage.id === "Initiation" ? "#67E8F9" : "none"} strokeWidth="2" />
                 <text x="40" y="296" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="12" fontWeight="700">5′</text>
                 <rect x="846" y="273" width="28" height="22" rx="5" fill="#0284C7" />
                 <text x="860" y="288" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="12" fontWeight="700">3′</text>
@@ -403,16 +475,16 @@ export function App() {
                         width="46"
                         height="22"
                         rx="6"
-                        fill={isActive ? (isStopCodon ? "#78350F" : "#1E3A8A") : "#0F172A"}
-                        stroke={isActive ? (isStopCodon ? "#FBBF24" : "#60A5FA") : isStopCodon ? "#B45309" : "#334155"}
+                        fill={isActive ? (isStopCodon ? "#78350F" : "#1D4ED8") : "#0F172A"}
+                        stroke={isActive ? (isStopCodon ? "#FBBF24" : "#67E8F9") : isStopCodon ? "#B45309" : "#334155"}
                         strokeDasharray={isStopCodon ? "4 2" : undefined}
-                        strokeWidth={isActive ? "1.8" : "1"}
+                        strokeWidth={isActive ? "2" : "1"}
                       />
                       <text
                         x={cx}
                         y={cy + 4}
                         textAnchor="middle"
-                        fill={isActive ? "#FEF3C7" : isStopCodon ? "#FCD34D" : "#CBD5E1"}
+                        fill={isActive ? "#FFFFFF" : isStopCodon ? "#FCD34D" : "#CBD5E1"}
                         fontFamily="monospace"
                         fontSize="11.5"
                         fontWeight="700"
@@ -424,18 +496,21 @@ export function App() {
                 })}
 
                 {selectedHotspot === "mrna" && (
-                  <path
-                    d="M56 296 C 200 256, 320 332, 460 294 C 600 256, 720 326, 844 288"
-                    fill="none"
-                    stroke="#93C5FD"
-                    strokeWidth="2.5"
-                    className="hotspot-pulse"
-                  />
+                  <>
+                    <path
+                      d="M56 296 C 200 256, 320 332, 460 294 C 600 256, 720 326, 844 288"
+                      fill="none"
+                      stroke="#93C5FD"
+                      strokeWidth="3"
+                      className="hotspot-pulse"
+                    />
+                    <path d="M 22 272 L 22 256 L 44 256 M 856 256 L 878 256 L 878 272 M 22 352 L 22 368 L 44 368 M 856 368 L 878 368 L 878 352" fill="none" stroke="#60A5FA" strokeWidth="2.5" />
+                  </>
                 )}
               </g>
 
-              {/* Growing Peptide Helix Chain (0..8 amino acid residues) */}
-              <g id="peptide-chain">
+              {/* Growing Peptide Helix Chain (0..8 genuine amino acid residues Met..Gln) */}
+              <g id="peptide-chain" className={selectedHotspot === "ribosome" || selectedHotspot === "trna" ? "spotlight-focus" : "spotlight-dim"}>
                 {peptidePath && (
                   <path
                     d={peptidePath}
@@ -456,22 +531,47 @@ export function App() {
                 ))}
               </g>
 
-              {/* Interactive Hotspot: Sculpted 60S / 40S Ribosome Core */}
+              {/* Stage Morphology: Translocation 5'->3' Propulsion Wake */}
+              {currentStage.id === "Translocation" && (
+                <g pointerEvents="none" opacity="0.85">
+                  {[0, 1, 2].map((i) => (
+                    <path
+                      key={`wake-${i}`}
+                      d={`M ${ribosomeX - 115 - i * 18} 258 L ${ribosomeX - 103 - i * 18} 274 L ${ribosomeX - 115 - i * 18} 290`}
+                      fill="none"
+                      stroke="#38BDF8"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity={0.9 - i * 0.25}
+                    />
+                  ))}
+                </g>
+              )}
+
+              {/* Interactive Hotspot: Sculpted Eukaryotic 80S (60S / 40S) Ribosome Core */}
               <g
                 data-hotspot="ribosome"
+                className={focusClass("ribosome")}
                 transform={`translate(${ribosomeX}, 275)`}
                 style={{ cursor: "pointer" }}
                 onClick={() => setSelectedHotspot("ribosome")}
               >
-                {/* Exit tunnel & catalytic glow */}
-                <circle cx="0" cy="-14" r="78" fill="url(#pocketGlow)" />
+                <circle cx="0" cy="-14" r="82" fill="url(#pocketGlow)" />
                 {/* 60S Large Subunit */}
                 <path
                   d={`M -88 ${-16 - subunitGap} C -94 ${-86 - subunitGap}, -36 ${-104 - subunitGap}, 0 ${-98 - subunitGap} C 42 ${-104 - subunitGap}, 94 ${-82 - subunitGap}, 88 ${-16 - subunitGap} C 64 ${-6 - subunitGap}, 26 ${-12 - subunitGap}, 0 ${-14 - subunitGap} C -28 ${-12 - subunitGap}, -64 ${-6 - subunitGap}, -88 ${-16 - subunitGap} Z`}
                   fill="url(#subunit60Grad)"
                   stroke="#14B8A6"
-                  strokeWidth="2.8"
+                  strokeWidth={selectedHotspot === "ribosome" ? "3.4" : "2.6"}
                 />
+                {/* Stage Morphology: Catalytic PeptideBond Spark Arc between P and A */}
+                {currentStage.id === "PeptideBond" && (
+                  <g pointerEvents="none">
+                    <path d={`M 0 ${-50 - subunitGap} Q 20 ${-70 - subunitGap} 40 ${-50 - subunitGap}`} fill="none" stroke="#FBBF24" strokeWidth="3.2" strokeLinecap="round" />
+                    <circle cx="20" cy={-60 - subunitGap} r="5.5" fill="#FDE68A" />
+                  </g>
+                )}
                 {/* A / P / E site recessed pockets */}
                 {[-40, 0, 40].map((sx, idx) => (
                   <g key={sx}>
@@ -483,8 +583,8 @@ export function App() {
                       rx="6"
                       fill="#091524"
                       stroke="#2DD4BF"
-                      strokeOpacity="0.45"
-                      strokeWidth="1.2"
+                      strokeOpacity="0.6"
+                      strokeWidth="1.3"
                     />
                     <text x={sx} y={-30 - subunitGap} textAnchor="middle" fill="#99F6E4" fontFamily="monospace" fontSize="11.5" fontWeight="700">
                       {["E", "P", "A"][idx]}
@@ -496,28 +596,41 @@ export function App() {
                 </text>
 
                 {/* 40S Small Subunit */}
-                <ellipse cx="0" cy={26 + subunitGap * 0.5} rx="78" ry="27" fill="url(#subunit40Grad)" stroke="#38BDF8" strokeWidth="2.4" />
+                <ellipse cx="0" cy={26 + subunitGap * 0.5} rx="78" ry="27" fill="url(#subunit40Grad)" stroke="#38BDF8" strokeWidth={selectedHotspot === "ribosome" ? "3" : "2.2"} />
                 <text x="0" y={30 + subunitGap * 0.5} textAnchor="middle" fill="#BAE6FD" fontFamily="monospace" fontSize="12" fontWeight="700">
                   40S DECODING CRADLE
                 </text>
 
                 {selectedHotspot === "ribosome" && (
-                  <ellipse cx="0" cy="-14" rx="102" ry="92" fill="none" stroke="#5EEAD4" strokeWidth="2.5" className="hotspot-pulse" />
+                  <>
+                    <ellipse cx="0" cy="-14" rx="104" ry="94" fill="none" stroke="#5EEAD4" strokeWidth="2.8" className="hotspot-pulse" />
+                    <path d="M -108 -96 L -108 -112 L -90 -112 M 90 -112 L 108 -112 L 108 -96 M -108 50 L -108 66 L -90 66 M 90 66 L 108 66 L 108 50" fill="none" stroke="#2DD4BF" strokeWidth="2.5" />
+                  </>
                 )}
               </g>
 
               {/* Interactive Hotspot: L-Shaped tRNA Transfer Arm */}
               <g
                 data-hotspot="trna"
+                className={focusClass("trna")}
                 transform={`translate(${ribosomeX + 42}, 220) rotate(${trnaAngle})`}
                 style={{ cursor: "pointer" }}
                 onClick={() => setSelectedHotspot("trna")}
               >
                 <rect x="-14" y="-92" width="118" height="112" rx="14" fill="transparent" />
+                {selectedHotspot === "trna" && (
+                  <>
+                    <path d="M -14 -80 L -14 -96 L 4 -96 M 86 -96 L 104 -96 L 104 -80 M -14 8 L -14 24 L 4 24 M 86 24 L 104 24 L 104 8" fill="none" stroke="#C4B5FD" strokeWidth="2.4" />
+                    <path d="M 18 0 A 56 56 0 0 0 64 -48" fill="none" stroke="#DDD6FE" strokeDasharray="3 3" strokeWidth="2" />
+                  </>
+                )}
+                {currentStage.id === "Docking" && (
+                  <polygon points="-10,16 14,16 5,-20 -5,-20" fill="#8B5CF6" opacity="0.28" />
+                )}
                 {/* Anticodon tip + double-bar stem */}
-                <path d="M -8 10 L 8 10 M 0 8 L 16 -52 L 50 -64" fill="none" stroke="#A78BFA" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M 6 -14 L 18 -46 L 42 -55" fill="none" stroke="#DDD6FE" strokeWidth="2" strokeLinecap="round" opacity="0.65" />
-                <circle cx="52" cy="-65" r="14" fill="#7C3AED" stroke="#F5F3FF" strokeWidth="2" />
+                <path d="M -8 10 L 8 10 M 0 8 L 16 -52 L 50 -64" fill="none" stroke="#A78BFA" strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M 6 -14 L 18 -46 L 42 -55" fill="none" stroke="#DDD6FE" strokeWidth="2.2" strokeLinecap="round" opacity="0.8" />
+                <circle cx="52" cy="-65" r="14" fill="#7C3AED" stroke="#F5F3FF" strokeWidth="2.2" />
                 <text x="52" y="-61.5" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="10" fontWeight="800">
                   AA
                 </text>
@@ -525,35 +638,40 @@ export function App() {
                   tRNA
                 </text>
                 {selectedHotspot === "trna" && (
-                  <circle cx="52" cy="-65" r="22" fill="none" stroke="#DDD6FE" strokeWidth="2" className="hotspot-pulse" />
+                  <circle cx="52" cy="-65" r="24" fill="none" stroke="#DDD6FE" strokeWidth="2.6" className="hotspot-pulse" />
                 )}
               </g>
 
               {/* Interactive Hotspot: ATP / GTP Energy Channel */}
               <g
                 data-hotspot="atp"
+                className={focusClass("atp")}
                 transform={`translate(${ribosomeX + 132}, 140)`}
                 style={{ cursor: "pointer" }}
                 onClick={() => setSelectedHotspot("atp")}
               >
-                <circle cx="0" cy="0" r={28 + Math.sin(progress * Math.PI * 8) * 4} fill="url(#atpGlow)" />
-                <circle cx="0" cy="0" r="18" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="2" />
+                <circle cx="0" cy="0" r={30 + Math.sin(progress * Math.PI * 8) * 4} fill="url(#atpGlow)" />
+                <circle cx="0" cy="0" r="18" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="2.2" />
                 <text x="0" y="4.5" textAnchor="middle" fill="#081221" fontFamily="monospace" fontSize="12" fontWeight="800">
                   ATP
                 </text>
                 {selectedHotspot === "atp" && (
-                  <circle cx="0" cy="0" r="28" fill="none" stroke="#FCD34D" strokeWidth="2.5" className="hotspot-pulse" />
+                  <>
+                    <circle cx="0" cy="0" r="30" fill="none" stroke="#FCD34D" strokeWidth="2.8" className="hotspot-pulse" />
+                    <circle cx="0" cy="0" r="40" fill="none" stroke="#F59E0B" strokeDasharray="5 4" strokeWidth="1.8" opacity="0.85" />
+                    <path d="M -38 -26 L -38 -38 L -26 -38 M 26 -38 L 38 -38 L 38 -26 M -38 26 L -38 38 L -26 38 M 26 38 L 38 38 L 38 26" fill="none" stroke="#FBBF24" strokeWidth="2.2" />
+                  </>
                 )}
               </g>
 
-              {/* Separate Eukaryotic Release Factor eRF1 Marker during Termination (never counted as a peptide bead) */}
+              {/* Separate Eukaryotic Release Factor eRF1 Marker during Termination */}
               {isTermination && (
                 <g data-termination-marker="erf1" transform={`translate(${ribosomeX + 144}, 226)`}>
                   <polygon
                     points="0,-17 22,0 0,17 -22,0"
                     fill="#78350F"
                     stroke="#FBBF24"
-                    strokeWidth="2"
+                    strokeWidth="2.2"
                   />
                   <text x="0" y="3.5" textAnchor="middle" fill="#FEF3C7" fontFamily="monospace" fontSize="9.5" fontWeight="800">
                     eRF1
@@ -564,30 +682,35 @@ export function App() {
                 </g>
               )}
 
-              {/* Toggleable Layer 3: Energy Conduit & Translocation Vectors */}
+              {/* Toggleable Layer 3: High-Contrast Energy Conduit & Translocation Vectors */}
               {showVectors && (
                 <g id="layer-vectors" data-svg-layer="vectors" pointerEvents="none">
                   <path
                     d={`M ${ribosomeX + 118} 152 Q ${ribosomeX + 94} 196 ${ribosomeX + 54} 218`}
                     fill="none"
-                    stroke="#F59E0B"
-                    strokeWidth="2.5"
-                    strokeDasharray="6 4"
+                    stroke="#FBBF24"
+                    strokeWidth="3.2"
+                    strokeDasharray="7 4"
                   />
-                  {/* Moving energy quantum particle */}
-                  <circle
-                    cx={ribosomeX + 118 - energyPulseT * 64}
-                    cy={152 + energyPulseT * 66}
-                    r="4.5"
-                    fill="#FDE68A"
-                  />
+                  {[0, 0.35, 0.7].map((offset) => {
+                    const t = (energyPulseT + offset) % 1;
+                    return (
+                      <circle
+                        key={offset}
+                        cx={ribosomeX + 118 - t * 64}
+                        cy={152 + t * 66}
+                        r="4.8"
+                        fill="#FEF08A"
+                      />
+                    );
+                  })}
                   <path
-                    d={`M ${ribosomeX - 80} 410 L ${ribosomeX + 80} 410`}
+                    d={`M ${ribosomeX - 88} 410 L ${ribosomeX + 86} 410`}
                     stroke="#38BDF8"
-                    strokeWidth="3"
+                    strokeWidth="3.6"
                   />
                   <polygon
-                    points={`${ribosomeX + 80},404 ${ribosomeX + 94},410 ${ribosomeX + 80},416`}
+                    points={`${ribosomeX + 86},402 ${ribosomeX + 102},410 ${ribosomeX + 86},418`}
                     fill="#38BDF8"
                   />
                   <text x={ribosomeX} y="434" textAnchor="middle" fill="#93C5FD" fontFamily="monospace" fontSize="12.5" fontWeight="700">
@@ -596,97 +719,110 @@ export function App() {
                 </g>
               )}
             </svg>
+          </div>
 
-            {/* Timeline Controls */}
-            <div style={{ marginTop: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button
-                    type="button"
-                    data-testid="play-pause-btn"
-                    className="btn primary"
-                    disabled={reducedMotion}
-                    onClick={() => setPlaying((p) => !p)}
-                  >
-                    {playing ? "暂停播放" : "播放动画"}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="reset-btn"
-                    className="btn"
-                    onClick={() => {
-                      setPlaying(false);
-                      setTimeSec(0);
-                    }}
-                  >
-                    重置 0.0s
-                  </button>
-                </div>
-
-                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>倍速：</span>
-                  {[0.5, 1, 2].map((sp) => (
-                    <button
-                      key={sp}
-                      type="button"
-                      data-speed-btn={sp}
-                      className={`btn ${speed === sp ? "active" : ""}`}
-                      onClick={() => setSpeed(sp)}
-                    >
-                      {sp}x
-                    </button>
-                  ))}
-                </div>
+          {/* Card 2: Timeline Controls */}
+          <div className="card controls-card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  data-testid="play-pause-btn"
+                  className="btn primary"
+                  disabled={reducedMotion}
+                  onClick={() => setPlaying((p) => !p)}
+                >
+                  {playing ? "暂停播放" : "播放动画"}
+                </button>
+                <button
+                  type="button"
+                  data-testid="reset-btn"
+                  className="btn"
+                  onClick={() => {
+                    setPlaying(false);
+                    setTimeSec(0);
+                  }}
+                >
+                  重置 0.0s
+                </button>
               </div>
 
-              <input
-                id="timeline-scrubber"
-                aria-label="时间轴滑块"
-                type="range"
-                min={0}
-                max={DURATION}
-                step={0.1}
-                value={timeSec}
-                onChange={(e) => {
-                  setPlaying(false);
-                  setTimeSec(Number(e.target.value));
-                }}
-                style={{ width: "100%", accentColor: "#2563EB" }}
-              />
-
-              <div className="stage-bookmarks">
-                {tokens.timeline.stages.map((st) => (
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>倍速：</span>
+                {[0.5, 1, 2].map((sp) => (
                   <button
-                    key={st.id}
+                    key={sp}
                     type="button"
-                    data-stage-bookmark={st.id}
-                    className={`btn ${currentStage.id === st.id ? "active" : ""}`}
-                    onClick={() => {
-                      setPlaying(false);
-                      setTimeSec(st.bookmarkSec);
-                    }}
+                    data-speed-btn={sp}
+                    className={`btn ${speed === sp ? "active" : ""}`}
+                    onClick={() => setSpeed(sp)}
                   >
-                    <div>{st.labelZh}</div>
-                    <div style={{ fontSize: 10, opacity: 0.85 }}>{st.id} ({st.bookmarkSec}s)</div>
+                    {sp}x
                   </button>
                 ))}
               </div>
             </div>
+
+            <input
+              id="timeline-scrubber"
+              aria-label="时间轴滑块"
+              type="range"
+              min={0}
+              max={DURATION}
+              step={0.1}
+              value={timeSec}
+              onChange={(e) => {
+                setPlaying(false);
+                setTimeSec(Number(e.target.value));
+              }}
+              style={{ width: "100%", accentColor: "#2563EB", marginBottom: 10 }}
+            />
+
+            <div className="stage-bookmarks">
+              {tokens.timeline.stages.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  data-stage-bookmark={st.id}
+                  className={`btn ${currentStage.id === st.id ? "active" : ""}`}
+                  onClick={() => {
+                    setPlaying(false);
+                    setTimeSec(st.bookmarkSec);
+                  }}
+                >
+                  <div>{st.labelZh}</div>
+                  <div style={{ fontSize: 10, opacity: 0.85 }}>{st.id} ({st.bookmarkSec}s)</div>
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Right Panel: Hotspot Inspector + Layer Switches + Active Codon Readout */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div className="card" data-testid="hotspot-inspector">
+          {/* Right Rail: Tinted Inspector + Layer Toggles + Active Codon Readout */}
+          <div className="right-rail">
+            <div
+              className="card"
+              data-testid="hotspot-inspector"
+              style={{
+                background: info.bgTint,
+                borderColor: info.color,
+                borderWidth: "1.5px",
+              }}
+            >
               <div style={{ fontSize: 11, fontWeight: 700, color: "#475569", marginBottom: 8 }}>
-                生物机制热点检视器（点击 SVG 组件或下方切换）
+                生物机制热点检视器（切换联动舞台聚光与参数）
               </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
                 {(["ribosome", "mrna", "trna", "atp"] as const).map((hid) => (
                   <button
                     key={hid}
                     type="button"
                     data-hotspot-btn={hid}
                     className={`btn ${selectedHotspot === hid ? "primary" : ""}`}
+                    style={
+                      selectedHotspot === hid
+                        ? { background: HOTSPOT_INFO[hid].color, borderColor: HOTSPOT_INFO[hid].color, color: "#ffffff" }
+                        : undefined
+                    }
                     onClick={() => setSelectedHotspot(hid)}
                   >
                     {hid.toUpperCase()}
@@ -694,13 +830,29 @@ export function App() {
                 ))}
               </div>
               <div style={{ borderLeft: `4px solid ${info.color}`, paddingLeft: 12 }}>
-                <h2 data-testid="inspector-title" style={{ margin: "0 0 4px", fontSize: 18 }}>
-                  {info.title}
-                </h2>
-                <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>{info.titleEn}</div>
-                <p style={{ margin: "0 0 10px", fontSize: 13, color: "#334155" }}>{info.role}</p>
-                <div className="tabular-nums" style={{ fontSize: 12, fontWeight: 700, color: info.color }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+                  <HotspotMiniDiagram hotspot={selectedHotspot} angleDeg={trnaAngle} progressPct={mrnaPct} />
+                  <div>
+                    <h2 data-testid="inspector-title" style={{ margin: "0 0 2px", fontSize: 17 }}>
+                      {info.title}
+                    </h2>
+                    <div style={{ fontSize: 11.5, color: "#64748B", fontWeight: 600 }}>{info.titleEn}</div>
+                  </div>
+                </div>
+                <p style={{ margin: "0 0 10px", fontSize: 12.5, color: "#334155" }}>{info.role}</p>
+                <div className="tabular-nums" style={{ fontSize: 12, fontWeight: 700, color: info.color, marginBottom: 8 }}>
                   {info.metric}
+                </div>
+                <div data-testid="inspector-live-metrics" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {inspectorMetrics.map((m) => (
+                    <span
+                      key={m}
+                      className="codon-pill tabular-nums"
+                      style={{ background: "#FFFFFF", borderColor: info.color, color: "#0F172A" }}
+                    >
+                      {m}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
