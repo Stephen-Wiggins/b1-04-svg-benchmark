@@ -282,9 +282,12 @@ async function run() {
     });
     const maxPeps = await page.locator("[data-peptide-node]").count();
     const maxProg = await page.getByTestId("hud-progress").textContent();
+    const maxPeptideLabels = await page.locator("#peptide-chain text").allTextContents();
+    const hasRf1At8 = (await page.locator('[data-termination-marker="rf1"]').count()) === 1;
+    const allRealAminoAcids = maxPeptideLabels.length === 8 && !maxPeptideLabels.includes("Stop") && maxPeptideLabels[7] === "Gln";
     record("F-04", maxProg === "100%", `maxProg=${maxProg}`);
     record("F-13", maxPeps === 8 && peptideCircles4s === 4, `4s=${peptideCircles4s}, 8s=${maxPeps}`);
-    record("Q-05", maxPeps === 8 && maxProg === "100%", `peps=${maxPeps}, prog=${maxProg}`);
+    record("Q-05", maxPeps === 8 && maxProg === "100%" && allRealAminoAcids && hasRf1At8, `peps=${maxPeps}, amino=${maxPeptideLabels.join(",")}, rf1=${hasRf1At8}, prog=${maxProg}`);
 
     // Click SVG hotspots (tRNA + ATP + mRNA + Ribosome) + inspector button (F-06, F-07)
     await page.locator('#main-biosynth-svg [data-hotspot="trna"]').click();
@@ -350,11 +353,13 @@ async function run() {
           hasBondsLayer: Boolean(svg.querySelector('[data-svg-layer="bonds"]')),
           hasVectorsLayer: Boolean(svg.querySelector('[data-svg-layer="vectors"]')),
           hasGridLayer: Boolean(svg.querySelector('[data-svg-layer="grid"]')),
+          hasRf1Marker: Boolean(svg.querySelector('[data-termination-marker="rf1"]')),
         };
       }, svgContent);
 
       const expBytes = Buffer.byteLength(svgContent, "utf-8");
       const hudPrefix = `${Number(exp.timeStr).toFixed(1)}s`;
+      const isTerm = exp.stage === "Termination";
       const ok =
         !svgAst.parseError &&
         svgAst.tagName === "svg" &&
@@ -368,6 +373,7 @@ async function run() {
         svgAst.dataStage === exp.stage &&
         svgAst.dataReducedMotion === String(exp.reducedMotion) &&
         svgAst.peptideCount === exp.peptideCount &&
+        svgAst.hasRf1Marker === isTerm &&
         svgAst.ribTransform === uiRibTransform &&
         svgAst.ribX === specJson.ribosomeX &&
         Math.abs(specJson.ribosomeX - exp.ribosomeX) <= 0.2 &&
@@ -377,6 +383,10 @@ async function run() {
         Math.abs(specJson.timeSec - Number(exp.timeStr)) < 0.001 &&
         specJson.stage === exp.stage &&
         specJson.peptideCount === exp.peptideCount &&
+        Array.isArray(specJson.aminoAcids) &&
+        specJson.aminoAcids.length === exp.peptideCount &&
+        !specJson.aminoAcids.includes("Stop") &&
+        specJson.terminationFactorActive === isTerm &&
         specJson.activeCodon?.code === exp.codon &&
         specJson.reducedMotion === exp.reducedMotion &&
         specJson.layers?.bonds === exp.layers.bonds &&

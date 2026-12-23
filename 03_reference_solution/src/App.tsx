@@ -34,7 +34,7 @@ const HOTSPOT_INFO: Record<HotspotId, { title: string; titleEn: string; role: st
   },
 };
 
-const CODONS = [
+const CODING_CODONS = [
   { code: "AUG", aa: "Met", color: "#8B5CF6" },
   { code: "GCU", aa: "Ala", color: "#6366F1" },
   { code: "UAC", aa: "Tyr", color: "#EC4899" },
@@ -42,8 +42,11 @@ const CODONS = [
   { code: "AAC", aa: "Asn", color: "#0EA5E9" },
   { code: "UGG", aa: "Trp", color: "#14B8A6" },
   { code: "GAA", aa: "Glu", color: "#A855F7" },
-  { code: "UGA", aa: "Stop", color: "#F59E0B" },
+  { code: "CAG", aa: "Gln", color: "#3B82F6" },
 ];
+
+const STOP_CODON = { code: "UGA", aa: "RF1", color: "#F59E0B" };
+const MRNA_TRACK = [...CODING_CODONS, STOP_CODON];
 
 const STAGE_SUMMARIES: Record<string, { zh: string; sites: { e: string; p: string; a: string } }> = {
   Initiation: {
@@ -120,8 +123,12 @@ export function App() {
   const peptideCount = Math.min(8, Math.floor(progress * 8.5));
   const mrnaPct = Math.round(progress * 100);
   const visibleLayersCount = [showBonds, showVectors, showGrid].filter(Boolean).length;
-  const activeCodonIdx = Math.min(CODONS.length - 1, Math.floor(progress * CODONS.length));
-  const activeCodon = CODONS[activeCodonIdx];
+  const activeCodonIdx =
+    currentStage.id === "Termination"
+      ? MRNA_TRACK.length - 1
+      : Math.min(CODING_CODONS.length - 1, Math.floor((timeSec / 6.6) * CODING_CODONS.length));
+  const activeCodon = MRNA_TRACK[activeCodonIdx];
+  const isTermination = currentStage.id === "Termination";
   const stageMeta = STAGE_SUMMARIES[currentStage.id] ?? STAGE_SUMMARIES.Initiation;
 
   // Derived SVG procedural transforms
@@ -136,7 +143,7 @@ export function App() {
     return Array.from({ length: peptideCount }, (_, idx) => {
       const px = ribosomeX - 48 - idx * 27;
       const py = 148 - idx * 12 + Math.sin(idx * 1.15 + progress * 4) * 6;
-      return { idx, px, py, codon: CODONS[idx % CODONS.length] };
+      return { idx, px, py, codon: CODING_CODONS[idx % CODING_CODONS.length] };
     });
   }, [peptideCount, ribosomeX, progress]);
 
@@ -174,6 +181,8 @@ export function App() {
       stage: currentStage.id,
       activeCodon,
       peptideCount,
+      aminoAcids: peptidePoints.map((pt) => pt.codon.aa),
+      terminationFactorActive: isTermination,
       ribosomeX: Number(ribosomeX.toFixed(2)),
       layers: { bonds: showBonds, vectors: showVectors, grid: showGrid },
       reducedMotion,
@@ -301,10 +310,12 @@ export function App() {
 
               {/* Top telemetry bar inside SVG */}
               <g>
-                <rect x="628" y="16" width="248" height="30" rx="15" fill="#0F1E36" stroke="#1E3A5F" strokeWidth="1" />
-                <circle cx="646" cy="31" r="5" fill={activeCodon.color} />
-                <text x="660" y="36" fill="#E2E8F0" fontFamily="monospace" fontSize="13" fontWeight="700">
-                  CODON {activeCodon.code} → {activeCodon.aa.toUpperCase()}
+                <rect x="616" y="16" width="260" height="30" rx="15" fill="#0F1E36" stroke="#1E3A5F" strokeWidth="1" />
+                <circle cx="634" cy="31" r="5" fill={activeCodon.color} />
+                <text x="648" y="36" fill="#E2E8F0" fontFamily="monospace" fontSize="12.5" fontWeight="700">
+                  {isTermination
+                    ? "SIGNAL UGA → RF1 STOP"
+                    : `CODON ${activeCodon.code} → ${activeCodon.aa.toUpperCase()}`}
                 </text>
               </g>
 
@@ -368,28 +379,30 @@ export function App() {
                 <rect x="846" y="273" width="28" height="22" rx="5" fill="#0284C7" />
                 <text x="860" y="288" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="12" fontWeight="700">3′</text>
 
-                {/* Codon markers along the ribbon */}
-                {CODONS.map((cd, idx) => {
-                  const cx = 132 + idx * 92;
+                {/* Codon markers along the ribbon (8 coding triplets + distinct UGA terminator) */}
+                {MRNA_TRACK.map((cd, idx) => {
+                  const cx = 104 + idx * 84;
                   const cy = 294 + Math.sin(idx * 0.9) * 14 + 54;
                   const isActive = idx === activeCodonIdx;
+                  const isStopCodon = idx === MRNA_TRACK.length - 1;
                   return (
                     <g key={cd.code}>
                       <rect
-                        x={cx - 24}
+                        x={cx - 23}
                         y={cy - 11}
-                        width="48"
+                        width="46"
                         height="22"
                         rx="6"
-                        fill={isActive ? "#1E3A8A" : "#0F172A"}
-                        stroke={isActive ? "#60A5FA" : "#334155"}
-                        strokeWidth={isActive ? "1.6" : "1"}
+                        fill={isActive ? (isStopCodon ? "#78350F" : "#1E3A8A") : "#0F172A"}
+                        stroke={isActive ? (isStopCodon ? "#FBBF24" : "#60A5FA") : isStopCodon ? "#B45309" : "#334155"}
+                        strokeDasharray={isStopCodon ? "4 2" : undefined}
+                        strokeWidth={isActive ? "1.8" : "1"}
                       />
                       <text
                         x={cx}
                         y={cy + 4}
                         textAnchor="middle"
-                        fill={isActive ? "#E0F2FE" : "#CBD5E1"}
+                        fill={isActive ? "#FEF3C7" : isStopCodon ? "#FCD34D" : "#CBD5E1"}
                         fontFamily="monospace"
                         fontSize="11.5"
                         fontWeight="700"
@@ -522,6 +535,24 @@ export function App() {
                   <circle cx="0" cy="0" r="28" fill="none" stroke="#FCD34D" strokeWidth="2.5" className="hotspot-pulse" />
                 )}
               </g>
+
+              {/* Separate Release Factor Marker during Termination (never counted as a peptide bead) */}
+              {isTermination && (
+                <g data-termination-marker="rf1" transform={`translate(${ribosomeX + 144}, 226)`}>
+                  <polygon
+                    points="0,-16 18,0 0,16 -18,0"
+                    fill="#78350F"
+                    stroke="#FBBF24"
+                    strokeWidth="2"
+                  />
+                  <text x="0" y="4" textAnchor="middle" fill="#FEF3C7" fontFamily="monospace" fontSize="10" fontWeight="800">
+                    RF1
+                  </text>
+                  <text x="0" y="29" textAnchor="middle" fill="#FCD34D" fontFamily="monospace" fontSize="9.5" fontWeight="700">
+                    STOP SIGNAL
+                  </text>
+                </g>
+              )}
 
               {/* Toggleable Layer 3: Energy Conduit & Translocation Vectors */}
               {showVectors && (

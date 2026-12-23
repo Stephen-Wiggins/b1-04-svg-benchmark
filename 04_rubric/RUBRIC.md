@@ -37,7 +37,7 @@
 2. **Q-02**：初始 `4.0s` 精确报告：`Stage=PeptideBond`、`Progress=50%`、`Peptides=4/8`、`Layers=3/3`。[是/否]
 3. **Q-03**：`Initiation`（`0.4s`）精确报告：`Stage=Initiation`、`Peptides=0/8`、`Progress=5%`。[是/否]
 4. **Q-04**：`Termination`（`7.4s`）精确报告：`Stage=Termination`、`Peptides=7/8`、`Progress=93%`。[是/否]
-5. **Q-05**：最大进度 `8.0s` 精确渲染 `8` 颗 `[data-peptide-node]` 节点，进度 `100%`。[是/否]
+5. **Q-05**：最大进度 `8.0s` 精确渲染 `8` 颗真实氨基酸 `[data-peptide-node]`（`Met..Gln`，不含 `"Stop"`），并独立呈现 `[data-termination-marker="rf1"]` 终止信号，进度 `100%`。[是/否]
 6. **Q-06**：依次关闭全部 3 个图层开关后，HUD 可见图层数精确更新为 `0 / 3`。[是/否]
 7. **Q-07**：多帧（含 `2.20s`、`1.46s` 边界暂停帧及 `8.00s` 切图层终帧）导出的 `.svg` DOM 解析无语法错误，且时间精度（两位小数）、多肽珠数、图层 `<g>` 显隐、核糖体位移及 `STAGE` 与对应 `.json` 严格一致。[是/否]
 8. **Q-08**：`1440px` 与 `390px` 下均满足 `scrollWidth <= innerWidth`。[是/否]
