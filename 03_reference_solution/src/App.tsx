@@ -1,27 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import tokens from "./tokens.json";
-import scoreData from "./music_score.json";
-import { buildCrane3DMesh, smoothBlend, smoothstep } from "./mech3d";
+import seqData from "./translation_sequence.json";
+import { buildPolypeptide3D, clamp01, smoothBlend, smoothstep } from "./bio3d";
 
-type HotspotId = "escapement" | "gears" | "musicbox" | "crane";
+type HotspotId = "ribosome" | "mrna" | "trna" | "atp";
 
-interface NoteEvent {
-  id: number;
-  beatSec: number;
-  tineIndex: number;
-  note: string;
-  freqHz: number;
-  motif: string;
+interface CodonItem {
+  code: string;
+  kind: "amino_acid" | "stop_codon";
+  aa: string | null;
+  zhName: string;
+  massDa: number | null;
+  releaseFactor: string | null;
+  color: string;
 }
 
-const COMB_TINES = scoreData.combTines as { index: number; note: string; freqHz: number }[];
-const NOTES = scoreData.notes as NoteEvent[];
-const GEAR_SPEC = scoreData.gearTrain;
-const STAGE_DETAILS = scoreData.stageDetails as Record<
+const CODING_CODONS = seqData.codingCodons as CodonItem[];
+const STOP_CODON = seqData.stopCodon as CodonItem;
+const ALL_CODONS = [...CODING_CODONS, STOP_CODON];
+
+const STAGE_DETAILS = seqData.stageDetails as Record<
   string,
-  { story: string; mech: { barrel: string; gear: string; crane: string } }
+  { zh: string; sites: { exit: string; center: string; entry: string } }
 >;
-const HOTSPOT_INFO = scoreData.hotspots as Record<
+
+const HOTSPOT_INFO = seqData.hotspots as Record<
   HotspotId,
   {
     title: string;
@@ -36,264 +39,65 @@ const HOTSPOT_INFO = scoreData.hotspots as Record<
 
 const DURATION = tokens.timeline.durationSec;
 
-/** Builds a precision machined gear with involute-tapered teeth and pierced spoke cutouts. */
-function buildGearPath(outerR: number, rootR: number, hubR: number, teeth: number, spokes: number): string {
-  const step = (Math.PI * 2) / teeth;
-  const parts: string[] = [];
-  for (let i = 0; i < teeth; i += 1) {
-    const a0 = i * step;
-    const a1 = a0 + step * 0.2;
-    const a2 = a0 + step * 0.34;
-    const a3 = a0 + step * 0.66;
-    const a4 = a0 + step * 0.8;
-    const pts = [
-      [rootR * Math.cos(a0), rootR * Math.sin(a0)],
-      [rootR * Math.cos(a1), rootR * Math.sin(a1)],
-      [outerR * Math.cos(a2), outerR * Math.sin(a2)],
-      [outerR * Math.cos(a3), outerR * Math.sin(a3)],
-      [rootR * Math.cos(a4), rootR * Math.sin(a4)],
-    ];
-    pts.forEach(([x, y], idx) => {
-      parts.push(`${i === 0 && idx === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`);
-    });
-  }
-  parts.push("Z");
-
-  const rimInner = rootR * 0.74;
-  if (spokes > 0 && rimInner > hubR + 4.5) {
-    const sStep = (Math.PI * 2) / spokes;
-    const pad = 0.22;
-    for (let s = 0; s < spokes; s += 1) {
-      const sa = s * sStep + pad;
-      const sb = (s + 1) * sStep - pad;
-      const x1 = (rimInner * Math.cos(sa)).toFixed(1);
-      const y1 = (rimInner * Math.sin(sa)).toFixed(1);
-      const x2 = (rimInner * Math.cos(sb)).toFixed(1);
-      const y2 = (rimInner * Math.sin(sb)).toFixed(1);
-      const x3 = (hubR * Math.cos(sb)).toFixed(1);
-      const y3 = (hubR * Math.sin(sb)).toFixed(1);
-      const x4 = (hubR * Math.cos(sa)).toFixed(1);
-      const y4 = (hubR * Math.sin(sa)).toFixed(1);
-      parts.push(`M ${x1} ${y1} A ${rimInner.toFixed(1)} ${rimInner.toFixed(1)} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${hubR.toFixed(1)} ${hubR.toFixed(1)} 0 0 0 ${x4} ${y4} Z`);
-    }
-  }
-  return parts.join(" ");
+/** Builds a smooth 3D cloverleaf L-fold tRNA silhouette rotated around its anticodon base. */
+function buildTrnaCloverPath(): string {
+  return [
+    "M -14 34",
+    "C -18 22, -16 8, -26 -2",
+    "C -38 -14, -36 -30, -22 -34",
+    "C -10 -37, -6 -24, -4 -18",
+    "L 0 -42",
+    "C -12 -52, -12 -68, 0 -72",
+    "C 12 -68, 12 -52, 0 -42",
+    "L 5 -18",
+    "C 8 -24, 14 -37, 25 -33",
+    "C 38 -28, 38 -12, 26 -1",
+    "C 16 9, 17 22, 13 34",
+    "Q 0 40, -14 34 Z",
+  ].join(" ");
 }
 
-/** Builds a hooked 15-tooth Swiss club-foot escapement wheel. */
-function buildEscapeWheelPath(outerR: number, rootR: number, teeth: number): string {
-  const step = (Math.PI * 2) / teeth;
-  const parts: string[] = [];
-  for (let i = 0; i < teeth; i += 1) {
-    const a0 = i * step;
-    const aTip = a0 + step * 0.42;
-    const aBack = a0 + step * 0.26;
-    const x0 = (rootR * Math.cos(a0)).toFixed(1);
-    const y0 = (rootR * Math.sin(a0)).toFixed(1);
-    const x1 = (outerR * Math.cos(aTip)).toFixed(1);
-    const y1 = (outerR * Math.sin(aTip)).toFixed(1);
-    const x2 = ((rootR + 2.5) * Math.cos(aBack + step * 0.35)).toFixed(1);
-    const y2 = ((rootR + 2.5) * Math.sin(aBack + step * 0.35)).toFixed(1);
-    parts.push(`${i === 0 ? "M" : "L"} ${x0} ${y0} L ${x1} ${y1} L ${x2} ${y2}`);
-  }
-  parts.push("Z");
-  return parts.join(" ");
-}
-
-/** Builds a smooth Archimedean spiral for clockwork mainspring & hairspring rendering. */
-function buildSpiralPath(cx: number, cy: number, rStart: number, rEnd: number, turns: number, phaseRad: number): string {
-  const steps = Math.max(48, Math.round(turns * 28));
-  const cmds: string[] = [];
-  for (let i = 0; i <= steps; i += 1) {
-    const u = i / steps;
-    const theta = phaseRad + u * turns * Math.PI * 2;
-    const r = rStart + (rEnd - rStart) * u;
-    const x = (cx + r * Math.cos(theta)).toFixed(1);
-    const y = (cy + r * Math.sin(theta)).toFixed(1);
-    cmds.push(`${i === 0 ? "M" : "L"} ${x} ${y}`);
-  }
-  return cmds.join(" ");
-}
-
-function ChamferScrew({ x, y, r = 3.1, slotDeg = 35 }: { x: number; y: number; r?: number; slotDeg?: number }) {
-  const rad = (slotDeg * Math.PI) / 180;
-  const dx = Math.cos(rad) * (r * 0.72);
-  const dy = Math.sin(rad) * (r * 0.72);
-  return (
-    <g>
-      <circle cx={x + 0.7} cy={y + 1.0} r={r + 0.7} fill="#090D16" opacity="0.6" />
-      <circle cx={x} cy={y} r={r} fill="url(#bluedSteelGrad)" stroke="#93C5FD" strokeWidth="0.6" />
-      <line x1={x - dx} y1={y - dy} x2={x + dx} y2={y + dy} stroke="#081221" strokeWidth="1.1" strokeLinecap="round" />
-    </g>
-  );
-}
-
-function RubyChaton({ x, y, r = 4.6 }: { x: number; y: number; r?: number }) {
-  return (
-    <g>
-      <circle cx={x + 0.8} cy={y + 1.1} r={r + 2.0} fill="#0A0604" opacity="0.45" />
-      <circle cx={x} cy={y} r={r + 1.8} fill="url(#brassMetalGrad)" stroke="#78350F" strokeWidth="0.6" />
-      <circle cx={x} cy={y} r={r} fill="url(#rubyGemGrad)" stroke="#FECDD3" strokeWidth="0.5" />
-      <circle cx={x - r * 0.34} cy={y - r * 0.34} r={Math.max(1, r * 0.28)} fill="#FFFFFF" opacity="0.88" />
-    </g>
-  );
-}
-
-/** True 3/4 oblique-extruded 3D gear preserving exact data-gear=".." rotate(angle) on the top beveled plate. */
-function Gear3D({
-  cx,
-  cy,
-  angle,
-  path,
-  topFill,
-  depthFill,
-  hubR,
-  rubyR,
-  tag,
-  showScrew = false,
-}: {
-  cx: number;
-  cy: number;
-  angle: number;
-  path: string;
-  topFill: string;
-  depthFill: string;
-  hubR: number;
-  rubyR: number;
-  tag: string;
-  showScrew?: boolean;
-}) {
-  return (
-    <g transform={`translate(${cx}, ${cy}) scale(1, 0.86) skewX(-6)`}>
-      {/* Contact shadow cast behind onto movement backplate */}
-      <g transform={`translate(7.5, 9) rotate(${angle})`} opacity="0.48">
-        <path d={path} fill="#070403" fillRule="evenodd" />
-      </g>
-      {/* Multi-slice 3D extruded brass/steel wall thickness */}
-      {[5.2, 3.8, 2.5, 1.2].map((off, idx) => (
-        <g key={off} transform={`translate(${off}, ${off * 1.15}) rotate(${angle})`}>
-          <path d={path} fill={depthFill} fillRule="evenodd" opacity={0.96 - idx * 0.06} />
-        </g>
-      ))}
-      {/* Raised front machined bevel face (keeps exact rotate(${angle}) for kinematic verification) */}
-      <g data-gear={tag} transform={`rotate(${angle})`} filter="url(#partShadow)">
-        <path d={path} fill={topFill} fillRule="evenodd" stroke="#FEF3C7" strokeOpacity="0.72" strokeWidth="0.75" />
-        <circle cx="0" cy="0" r={hubR + 1.4} fill={depthFill} opacity="0.55" />
-        <circle cx="-0.6" cy="-0.8" r={hubR} fill="url(#steelBevelGrad)" stroke="#CBD5E1" strokeWidth="0.6" />
-        {showScrew && <circle cx={hubR * 1.9} cy="0" r="2.7" fill="#3B82F6" stroke="#DBEAFE" strokeWidth="0.5" />}
-      </g>
-      <RubyChaton x={-0.6} y={-0.8} r={rubyR} />
-    </g>
-  );
-}
-
-interface ActiveAudioVoice {
-  master: GainNode;
-  oscs: OscillatorNode[];
-  stopped: boolean;
-  timerId: number | null;
-}
-
-function playMusicBoxChime(
-  ctx: AudioContext,
-  freqHz: number,
-  registry: Set<ActiveAudioVoice>,
-) {
-  const now = ctx.currentTime;
-  const master = ctx.createGain();
-  master.gain.setValueAtTime(0.001, now);
-  master.gain.exponentialRampToValueAtTime(0.11, now + 0.012);
-  master.gain.exponentialRampToValueAtTime(0.0005, now + 0.65);
-  master.connect(ctx.destination);
-
-  const oscs: OscillatorNode[] = [];
-  [
-    { mult: 1, type: "sine" as OscillatorType, gain: 0.74, decaySec: 0.65 },
-    { mult: 2.0, type: "triangle" as OscillatorType, gain: 0.22, decaySec: 0.42 },
-    { mult: 3.01, type: "triangle" as OscillatorType, gain: 0.1, decaySec: 0.28 },
-    { mult: 4.02, type: "triangle" as OscillatorType, gain: 0.08, decaySec: 0.09 },
-  ].forEach(({ mult, type, gain, decaySec }) => {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freqHz * mult, now);
-    g.gain.setValueAtTime(gain, now);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + decaySec);
-    osc.connect(g);
-    g.connect(master);
-    osc.start(now);
-    oscs.push(osc);
-  });
-
-  const voice: ActiveAudioVoice = { master, oscs, stopped: false, timerId: null };
-  registry.add(voice);
-  voice.timerId = window.setTimeout(() => {
-    if (!voice.stopped) {
-      voice.stopped = true;
-      try {
-        master.disconnect();
-      } catch {
-        // ignore disconnected
-      }
-      const stopNow = ctx.currentTime;
-      oscs.forEach((osc) => {
-        try {
-          osc.stop(stopNow);
-        } catch {
-          // ignore stopped
-        }
-      });
-    }
-    registry.delete(voice);
-  }, 700);
-}
-
-function HotspotMiniDiagram({ hotspot, gearAngle, wingDeg }: { hotspot: HotspotId; gearAngle: number; wingDeg: number }) {
-  if (hotspot === "escapement") {
+function HotspotMiniDiagram({ hotspot, armDeg, aaCount }: { hotspot: HotspotId; armDeg: number; aaCount: number }) {
+  if (hotspot === "ribosome") {
     return (
       <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
-        <rect width="60" height="60" rx="4" fill="#231914" stroke="#B89867" strokeWidth="1" />
-        <g transform="translate(30, 30) scale(1, 0.86) skewX(-6)">
-          <circle cx="2" cy="2" r="19" fill="#0B0705" />
-          <circle cx="0" cy="0" r="19" fill="#17110D" stroke="#A8441F" strokeWidth="2" />
-          <path d={buildSpiralPath(0, 0, 4, 15, 2.8, gearAngle * 0.03)} fill="none" stroke="#DFB982" strokeWidth="2" strokeLinecap="round" />
-          <circle cx="0" cy="0" r="3.4" fill="#BE123C" stroke="#F3E2BA" strokeWidth="0.9" />
-        </g>
+        <rect width="60" height="60" rx="5" fill="#1E1813" stroke="#9C8464" strokeWidth="1" />
+        <path d="M 10 30 C 10 14, 50 14, 50 30 Z" fill="#2F6B5E" stroke="#6EC5B0" strokeWidth="1.2" />
+        <path d="M 13 34 C 13 46, 47 46, 47 34 Z" fill="#473A2C" stroke="#C89B54" strokeWidth="1.2" />
+        <line x1="8" y1="32" x2="52" y2="32" stroke="#60A5FA" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
     );
   }
-  if (hotspot === "gears") {
+  if (hotspot === "mrna") {
     return (
       <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
-        <rect width="60" height="60" rx="4" fill="#231914" stroke="#B89867" strokeWidth="1" />
-        <g transform={`translate(22, 34) scale(1, 0.85) skewX(-6) rotate(${gearAngle})`}>
-          <path d={buildGearPath(16, 12.5, 5, 14, 4)} fill="#C89B54" fillRule="evenodd" stroke="#F3E2BA" strokeWidth="0.7" />
-        </g>
-        <g transform={`translate(43, 21) scale(1, 0.85) skewX(-6) rotate(${-gearAngle * 1.75 + 14})`}>
-          <path d={buildGearPath(11, 8, 3, 8, 3)} fill="#B8C0CC" fillRule="evenodd" stroke="#E2E8F0" strokeWidth="0.7" />
-        </g>
-      </svg>
-    );
-  }
-  if (hotspot === "musicbox") {
-    return (
-      <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
-        <rect width="60" height="60" rx="4" fill="#231914" stroke="#B89867" strokeWidth="1" />
-        <rect x="8" y="10" width="44" height="16" rx="4" fill="#B47B2C" stroke="#F3E2BA" strokeWidth="1.2" />
-        {[14, 21, 28, 35, 42, 47].map((x, idx) => (
-          <line key={x} x1={x} y1={27} x2={idx === 2 ? x + 2.5 : x} y2={50 - idx * 2} stroke={idx === 2 ? "#F3E2BA" : "#CBD5E1"} strokeWidth="2.2" strokeLinecap="round" />
+        <rect width="60" height="60" rx="5" fill="#1E1813" stroke="#9C8464" strokeWidth="1" />
+        <path d="M 6 33 Q 20 22, 34 32 T 54 28" fill="none" stroke="#3B82F6" strokeWidth="4" strokeLinecap="round" />
+        {[14, 28, 42].map((cx, i) => (
+          <rect key={cx} x={cx - 4} y={24 + (i % 2) * 3} width="8" height="11" rx="2" fill={i === 2 ? "#EA580C" : "#93C5FD"} />
         ))}
+      </svg>
+    );
+  }
+  if (hotspot === "trna") {
+    return (
+      <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
+        <rect width="60" height="60" rx="5" fill="#1E1813" stroke="#9C8464" strokeWidth="1" />
+        <g transform={`translate(30, 36) scale(0.38) rotate(${armDeg * 0.6})`}>
+          <path d={buildTrnaCloverPath()} fill="#7C3AED" stroke="#DDD6FE" strokeWidth="3.2" />
+          <circle cx="0" cy="-76" r="14" fill="#FBBF24" />
+        </g>
       </svg>
     );
   }
   return (
     <svg data-testid="inspector-mini-svg" width="52" height="52" viewBox="0 0 60 60" aria-hidden="true">
-      <rect width="60" height="60" rx="4" fill="#231914" stroke="#B89867" strokeWidth="1" />
-      <g transform={`translate(30, 36) rotate(${-wingDeg * 0.45})`}>
-        <polygon points="-20,-6 -4,-20 2,-2 -12,4" fill="#FAF6EE" stroke="#C89B54" strokeWidth="1.2" />
-      </g>
-      <polygon points="12,38 30,28 44,36 28,44" fill="#EFE0BE" stroke="#9A5B25" strokeWidth="1.2" />
-      <polygon points="36,31 48,14 53,18 42,35" fill="#FAF6EE" stroke="#C89B54" strokeWidth="1.1" />
+      <rect width="60" height="60" rx="5" fill="#1E1813" stroke="#9C8464" strokeWidth="1" />
+      <circle cx="24" cy="30" r="11" fill="#B45309" stroke="#FDE68A" strokeWidth="1.5" />
+      <circle cx="38" cy="20" r="5" fill="#F59E0B" />
+      <text x="19" y="33.5" fill="#FEF3C7" fontFamily="monospace" fontSize="8.5" fontWeight="700">
+        {aaCount >= 8 ? "eRF1" : "ATP"}
+      </text>
     </svg>
   );
 }
@@ -302,14 +106,9 @@ export function App() {
   const [timeSec, setTimeSec] = useState<number>(4.0);
   const [playing, setPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<number>(1);
-  const [selectedHotspot, setSelectedHotspot] = useState<HotspotId>("musicbox");
+  const [selectedHotspot, setSelectedHotspot] = useState<HotspotId>("ribosome");
   const [hoveredHotspot, setHoveredHotspot] = useState<HotspotId | null>(null);
-  const [syncHotspotStage, setSyncHotspotStage] = useState<boolean>(true);
   const [spotlightMode, setSpotlightMode] = useState<boolean>(false);
-  const [showAcoustic, setShowAcoustic] = useState<boolean>(false);
-  const [showTorque, setShowTorque] = useState<boolean>(false);
-  const [showRuler, setShowRuler] = useState<boolean>(false);
-  const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
   const [jumpEpoch, setJumpEpoch] = useState<number>(0);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
     try {
@@ -326,81 +125,18 @@ export function App() {
   const reducedMotionRef = useRef<boolean>(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const pausedByVisibilityRef = useRef<boolean>(false);
-  const audioEnabledRef = useRef<boolean>(true);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const activeAudioVoicesRef = useRef<Set<ActiveAudioVoice>>(new Set());
 
-  const stopActiveAudioVoices = () => {
-    const ctx = audioCtxRef.current;
-    const now = ctx ? ctx.currentTime : 0;
-    activeAudioVoicesRef.current.forEach((voice) => {
-      if (voice.timerId !== null) {
-        window.clearTimeout(voice.timerId);
-        voice.timerId = null;
-      }
-      if (!voice.stopped) {
-        voice.stopped = true;
-        try {
-          if (ctx) {
-            voice.master.gain.cancelScheduledValues(now);
-            voice.master.gain.setValueAtTime(0.0001, now);
-          }
-          voice.master.disconnect();
-        } catch {
-          // ignore already disconnected nodes
-        }
-        voice.oscs.forEach((osc) => {
-          try {
-            osc.stop(now);
-          } catch {
-            // ignore already stopped oscillators
-          }
-        });
-      }
-    });
-    activeAudioVoicesRef.current.clear();
-  };
-
-  useEffect(() => {
-    audioEnabledRef.current = audioEnabled;
-  }, [audioEnabled]);
-
-  useEffect(() => {
-    return () => {
-      stopActiveAudioVoices();
-    };
-  }, []);
-
-  const ensureAudioContext = (): AudioContext | null => {
-    try {
-      if (!audioCtxRef.current) {
-        const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (AudioCtor) audioCtxRef.current = new AudioCtor();
-      }
-      if (audioCtxRef.current && audioCtxRef.current.state === "suspended") {
-        void audioCtxRef.current.resume();
-      }
-      return audioCtxRef.current;
-    } catch {
-      return null;
-    }
-  };
-
-  // Option C: Automatically pause & mute audio when switching away from the tab; resume cleanly upon return.
+  // Option C: Auto-pause when user switches browser tab away, auto-resume smoothly upon return.
   useEffect(() => {
     const onVisibilityChange = () => {
       if (document.hidden) {
         if (playingRef.current) {
           pausedByVisibilityRef.current = true;
-          stopActiveAudioVoices();
           setPlaying(false);
         }
       } else if (pausedByVisibilityRef.current) {
         pausedByVisibilityRef.current = false;
         if (!reducedMotionRef.current) {
-          if (audioEnabledRef.current) {
-            ensureAudioContext();
-          }
           setPlaying(true);
         }
       }
@@ -409,18 +145,14 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, []);
 
-  // Option A: Switching via in-page stage bookmark, hotspot, reset, or scrubber stops old playback & pauses at target frame.
+  // Option A: Switching via in-page stage bookmark, organ hotspot, reset, or scrubber stops playback and pauses at target frame.
   const jumpToTime = (nextSec: number, nextPlaying = false) => {
     pausedByVisibilityRef.current = false;
-    stopActiveAudioVoices();
     const clamped = Math.max(0, Math.min(DURATION, nextSec));
     timeRef.current = clamped;
     setTimeSec(clamped);
     setJumpEpoch((e) => e + 1);
     setPlaying(nextPlaying);
-    if (audioEnabledRef.current && nextPlaying) {
-      ensureAudioContext();
-    }
   };
 
   useEffect(() => {
@@ -435,19 +167,6 @@ export function App() {
       const next = raw < DURATION ? raw : raw % DURATION;
       timeRef.current = next;
       setTimeSec(next);
-      if (audioEnabledRef.current && dt > 0) {
-        const crossed = NOTES.filter((n) =>
-          raw < DURATION
-            ? n.beatSec > prev && n.beatSec <= next
-            : n.beatSec > prev || n.beatSec <= next,
-        );
-        if (crossed.length > 0) {
-          const ctx = ensureAudioContext();
-          if (ctx) {
-            crossed.forEach((n) => playMusicBoxChime(ctx, n.freqHz, activeAudioVoicesRef.current));
-          }
-        }
-      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -466,160 +185,119 @@ export function App() {
     );
   }, [timeSec]);
 
-  const stageMeta = STAGE_DETAILS[currentStage.id] ?? STAGE_DETAILS.WindUp;
-  const visibleLayersCount = [showAcoustic, showTorque, showRuler].filter(Boolean).length;
+  const stageMeta = STAGE_DETAILS[currentStage.id] ?? STAGE_DETAILS.Initiation;
 
-  const activePluckedNotes = useMemo(
-    () => NOTES.filter((n) => timeSec >= n.beatSec && timeSec - n.beatSec <= 0.45),
+  const peptide3D = useMemo(
+    () =>
+      buildPolypeptide3D({
+        timeSec,
+        codons: CODING_CODONS,
+        anchorX: 486,
+        anchorY: 222,
+        releaseLiftPx: smoothstep(6.6, 8.0, timeSec) * 28,
+      }),
     [timeSec],
   );
-  const playedNotesCount = useMemo(() => NOTES.filter((n) => timeSec >= n.beatSec).length, [timeSec]);
-  const latestNote = useMemo(() => {
-    const passed = NOTES.filter((n) => timeSec >= n.beatSec);
-    return passed.length > 0 ? passed[passed.length - 1] : NOTES[0];
-  }, [timeSec]);
-  const upcomingNote = useMemo(() => NOTES.find((n) => n.beatSec > timeSec) ?? null, [timeSec]);
 
-  // C1-smooth physics-coupled horological kinematics (zero stage boundary jumps)
-  const windUpFactor = smoothstep(0.0, 1.4, timeSec);
-  const unwindProgress = timeSec <= 1.4 ? 0 : Math.min(1, (timeSec - 1.4) / 6.6);
-  const mainspringTurns = timeSec <= 1.4 ? 1.9 + windUpFactor * 2.0 : 3.9 - unwindProgress * 2.1;
+  // Scissor complex eRF1 arrives smoothly before UGA cutoff and shines cleanly at 6.6s..8.0s
+  const erf1Presence = smoothstep(6.15, 6.6, timeSec);
+  const erf1BladeOpenDeg = 22 * (1 - smoothstep(6.85, 7.35, timeSec)) + 4;
+  const releaseLiftPx = smoothstep(6.6, 8.0, timeSec) * 28;
+  const aminoAcidsCount = peptide3D.nodesSorted.length;
 
-  // True 3D axial winding key rotation (rotates smoothly around shaft X axis during windup)
-  const windingKeyRad = windUpFactor * Math.PI * 3.0;
-  const windingKeyScaleY = Math.cos(windingKeyRad);
-  const windingKeyShade = Math.abs(Math.sin(windingKeyRad));
+  const activeCodon = useMemo<CodonItem>(() => {
+    if (currentStage.id === "Termination") return STOP_CODON;
+    const idx = Math.min(7, Math.floor(clamp01(timeSec / 6.59) * 8));
+    return CODING_CODONS[idx];
+  }, [timeSec, currentStage.id]);
 
-  const pawlAngle = -6 + smoothstep(0.0, 0.25, timeSec) * (1 - smoothstep(1.25, 1.55, timeSec)) * (4 + Math.abs(Math.sin(timeSec * Math.PI * 7.5)) * 10);
-  const balanceEnv = smoothstep(0.9, 1.45, timeSec) * (1 - 0.8 * smoothstep(7.55, 8.0, timeSec));
-  const balanceOscillationDeg = Math.sin(timeSec * Math.PI * 7) * 34 * balanceEnv;
-  const palletForkDeg = -5 + (Math.sin(timeSec * Math.PI * 7) * 11 + 5) * balanceEnv;
-  const escapeWheelDeg = unwindProgress * 420;
-
-  // Strictly proportional involute gear ratios: 48T : 16T (-3x) : 32T (+1.5x)
-  const gear48Angle = unwindProgress * 240;
-  const gear16Angle = -(gear48Angle * (GEAR_SPEC.driverTeeth / GEAR_SPEC.idlerTeeth)) + 11.25;
-  const gear32Angle = gear48Angle * (GEAR_SPEC.driverTeeth / GEAR_SPEC.cylinderGearTeeth);
-
-  const hoverEnv = smoothstep(2.6, 3.25, timeSec) * (1 - smoothstep(6.55, 7.1, timeSec));
-  const pedestalLift =
-    smoothBlend(
-      [
-        { t: 0.0, v: 0 },
-        { t: 1.4, v: 4 },
-        { t: 3.0, v: 24 },
-        { t: 5.2, v: 28 },
-        { t: 6.8, v: 26 },
-        { t: 8.0, v: 2 },
-      ],
-      timeSec,
-    ) +
-    Math.sin((timeSec - 2.6) * Math.PI * 1.8) * 2.4 * hoverEnv;
-
-  const wingBeatEnv = smoothstep(2.2, 3.2, timeSec) * (1 - smoothstep(6.45, 7.15, timeSec));
-  const craneWingDeg =
-    smoothBlend(
-      [
-        { t: 0.0, v: -14 },
-        { t: 1.4, v: -8 },
-        { t: 2.3, v: 5 },
-        { t: 3.0, v: 13 },
-        { t: 5.2, v: 22 },
-        { t: 6.0, v: 27 },
-        { t: 6.8, v: 16 },
-        { t: 8.0, v: -14 },
-      ],
-      timeSec,
-    ) +
-    (Math.sin(timeSec * Math.PI * 2.2) * 8 + Math.cos(timeSec * Math.PI * 4.4) * 2) * wingBeatEnv;
-
-  const outerTipLagDeg = -6 - Math.cos(timeSec * Math.PI * 2.2) * 10 * wingBeatEnv;
-
-  const craneNeckDeg =
-    smoothBlend(
-      [
-        { t: 0.0, v: 13 },
-        { t: 1.4, v: 9 },
-        { t: 3.0, v: -2 },
-        { t: 5.2, v: -10 },
-        { t: 6.0, v: -12 },
-        { t: 6.8, v: -5 },
-        { t: 8.0, v: 11 },
-      ],
-      timeSec,
-    ) +
-    Math.sin(timeSec * Math.PI * 1.8) * 3.2 * smoothstep(1.8, 2.7, timeSec) * (1 - smoothstep(6.5, 7.3, timeSec));
-
-  // Stay in scenic 3/4 silhouette sweep so near wing, dorsal spine, neck & tail never stack front-on
-  const craneYawRad = smoothBlend(
+  // C1-smooth continuous biological kinematics across all stage boundaries (1.5 / 3.2 / 5.0 / 6.6)
+  const clampGap = smoothBlend(
     [
-      { t: 0.0, v: -0.46 },
-      { t: 1.4, v: -0.38 },
-      { t: 3.0, v: -0.22 },
-      { t: 5.2, v: 0.14 },
-      { t: 6.0, v: 0.24 },
-      { t: 6.8, v: -0.08 },
-      { t: 8.0, v: -0.42 },
+      { t: 0.0, v: 26 },
+      { t: 1.5, v: 4 },
+      { t: 3.2, v: 0 },
+      { t: 5.0, v: 3 },
+      { t: 6.6, v: 6 },
+      { t: 8.0, v: 24 },
     ],
     timeSec,
   );
-  const pitchBobRad = Math.sin(timeSec * Math.PI * 2.2) * 0.045 * wingBeatEnv;
 
-  const crane3D = useMemo(
-    () =>
-      buildCrane3DMesh({
-        originX: 480,
-        originY: 244 - pedestalLift,
-        yawRad: craneYawRad,
-        wingDeg: craneWingDeg,
-        outerTipLagDeg,
-        neckDeg: craneNeckDeg,
-        pitchBobRad,
-      }),
-    [pedestalLift, craneYawRad, craneWingDeg, outerTipLagDeg, craneNeckDeg, pitchBobRad],
+  const mrnaSlidePx = smoothBlend(
+    [
+      { t: 0.0, v: 170 },
+      { t: 1.5, v: 108 },
+      { t: 3.2, v: 26 },
+      { t: 5.0, v: -84 },
+      { t: 6.6, v: -232 },
+      { t: 8.0, v: -260 },
+    ],
+    timeSec,
   );
+
+  const trnaSwingDeg =
+    smoothBlend(
+      [
+        { t: 0.0, v: -22 },
+        { t: 1.5, v: -8 },
+        { t: 2.3, v: 6 },
+        { t: 3.2, v: 12 },
+        { t: 5.0, v: 3 },
+        { t: 6.6, v: -14 },
+        { t: 8.0, v: -22 },
+      ],
+      timeSec,
+    ) +
+    Math.sin(timeSec * Math.PI * 1.6) * 2.2 * smoothstep(0.6, 1.5, timeSec) * (1 - smoothstep(6.6, 7.6, timeSec));
+
+  const incomingTrnaX = smoothBlend(
+    [
+      { t: 0.0, v: 690 },
+      { t: 1.5, v: 618 },
+      { t: 2.4, v: 556 },
+      { t: 3.2, v: 546 },
+      { t: 5.0, v: 486 },
+      { t: 6.6, v: 422 },
+      { t: 8.0, v: 356 },
+    ],
+    timeSec,
+  );
+
+  const incomingTrnaY = smoothBlend(
+    [
+      { t: 0.0, v: 204 },
+      { t: 1.5, v: 244 },
+      { t: 3.2, v: 278 },
+      { t: 5.0, v: 278 },
+      { t: 6.6, v: 256 },
+      { t: 8.0, v: 222 },
+    ],
+    timeSec,
+  );
+
+  const incomingTrnaOpacity = smoothstep(0.2, 0.9, timeSec) * (1 - smoothstep(6.6, 7.6, timeSec));
+
+  const trnaCloverPath = useMemo(() => buildTrnaCloverPath(), []);
 
   const selectHotspot = (hid: HotspotId) => {
     setSelectedHotspot(hid);
-    if (syncHotspotStage) {
-      const targetSec = HOTSPOT_INFO[hid]?.defaultTimeSec;
-      if (typeof targetSec === "number") {
-        jumpToTime(targetSec, false);
-      }
+    const targetSec = HOTSPOT_INFO[hid]?.defaultTimeSec;
+    if (typeof targetSec === "number") {
+      jumpToTime(targetSec, false);
     }
   };
 
   const handleTogglePlay = () => {
     pausedByVisibilityRef.current = false;
-    const next = !playing;
-    if (next && audioEnabledRef.current) {
-      ensureAudioContext();
-    } else if (!next) {
-      stopActiveAudioVoices();
-    }
-    setPlaying(next);
+    setPlaying((p) => !p);
   };
 
   const handleToggleReducedMotion = () => {
     pausedByVisibilityRef.current = false;
     setReducedMotion((prev) => {
       const next = !prev;
-      if (next) {
-        stopActiveAudioVoices();
-        setPlaying(false);
-      }
-      return next;
-    });
-  };
-
-  const handleToggleAudio = () => {
-    setAudioEnabled((prev) => {
-      const next = !prev;
-      if (next) {
-        ensureAudioContext();
-      } else {
-        stopActiveAudioVoices();
-      }
+      if (next) setPlaying(false);
       return next;
     });
   };
@@ -632,35 +310,33 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `luminabox-frame-${timeSec.toFixed(2)}s.svg`;
+    a.download = `biosynth-frame-${timeSec.toFixed(2)}s.svg`;
     a.click();
     URL.revokeObjectURL(url);
-    setExportStatus(`已导出纯矢量图纸 .svg（${timeSec.toFixed(2)}s · ${currentStage.id} · ${svgText.length} bytes）`);
+    setExportStatus(`已保存矢量图 .svg（${timeSec.toFixed(2)}s · ${currentStage.labelZh} · ${svgText.length} bytes）`);
   };
 
   const handleExportSpecJson = () => {
     const payload = {
-      lab: "Lumina Box Atelier",
-      compositionTitle: scoreData.compositionTitle,
+      lab: "BioSynth Helix Atelier",
+      organism: seqData.organism,
       timeSec: Number(timeSec.toFixed(2)),
       stage: currentStage.id,
       selectedHotspot,
-      syncHotspotStage,
-      spotlightMode,
-      playedNotesCount,
-      activeNote: latestNote,
-      gearAnglesDeg: {
-        gear48T: Number(gear48Angle.toFixed(2)),
-        gear16T: Number(gear16Angle.toFixed(2)),
-        gear32T: Number(gear32Angle.toFixed(2)),
+      aminoAcidsCount,
+      progressPct: Math.round(progress * 100),
+      activeCodon: {
+        code: activeCodon.code,
+        kind: activeCodon.kind,
+        aa: activeCodon.aa,
+        releaseFactor: activeCodon.releaseFactor,
       },
-      craneKinematics: {
-        pedestalLiftPx: Number(pedestalLift.toFixed(2)),
-        wingSpreadDeg: Number(craneWingDeg.toFixed(2)),
-        yawDeg: Number(((craneYawRad * 180) / Math.PI).toFixed(2)),
-        neckPitchDeg: Number(craneNeckDeg.toFixed(2)),
+      kinematics: {
+        subunitClampGapPx: Number(clampGap.toFixed(2)),
+        mrnaSlidePx: Number(mrnaSlidePx.toFixed(2)),
+        trnaSwingDeg: Number(trnaSwingDeg.toFixed(2)),
+        chainReleaseLiftPx: Number(releaseLiftPx.toFixed(2)),
       },
-      layers: { acoustic: showAcoustic, torque: showTorque, ruler: showRuler },
       reducedMotion,
     };
     const jsonText = JSON.stringify(payload, null, 2);
@@ -668,10 +344,10 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `luminabox-spec-${timeSec.toFixed(2)}s.json`;
+    a.download = `biosynth-spec-${timeSec.toFixed(2)}s.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setExportStatus(`已导出关键帧规格 .json（${timeSec.toFixed(2)}s · ${currentStage.id} · ${latestNote.note}）`);
+    setExportStatus(`已导出参数清单 .json（${timeSec.toFixed(2)}s · ${activeCodon.code}）`);
   };
 
   const info = HOTSPOT_INFO[selectedHotspot];
@@ -679,86 +355,57 @@ export function App() {
     !spotlightMode ? "spotlight-focus" : selectedHotspot === id ? "spotlight-focus" : "spotlight-dim";
 
   const focusCalloutLabel =
-    selectedHotspot === "escapement"
-      ? `焦距：发条擒纵 · ${mainspringTurns.toFixed(1)} 圈 · 摆角 ${balanceOscillationDeg.toFixed(0)}°`
-      : selectedHotspot === "gears"
-        ? `焦距：咬合轮系 · 48T:${gear48Angle.toFixed(0)}° · 16T:${gear16Angle.toFixed(0)}°`
-        : selectedHotspot === "musicbox"
-          ? `焦距：音筒钢梳 · ♪${latestNote.note} (${Math.round(latestNote.freqHz)}Hz)`
-          : `焦距：机械纸鹤 · 抬升 +${pedestalLift.toFixed(0)}px · 翼角 ${craneWingDeg.toFixed(0)}°`;
+    selectedHotspot === "ribosome"
+      ? `聚焦：核糖体工厂 · 已串 ${aminoAcidsCount} 颗氨基酸`
+      : selectedHotspot === "mrna"
+        ? `聚焦：蓝图带 mRNA · 正读取 ${activeCodon.code}`
+        : selectedHotspot === "trna"
+          ? `聚焦：搬运手 tRNA · 摆角 ${trnaSwingDeg.toFixed(0)}°`
+          : currentStage.id === "Termination"
+            ? "聚焦：eRF1 分子剪刀 · 识别 UGA 释放成品"
+            : "聚焦：ATP 能量微粒 · 推动蓝图带前进";
 
   const inspectorMetrics: { label: string; value: string }[] =
-    selectedHotspot === "escapement"
+    selectedHotspot === "ribosome"
       ? [
-          { label: "发条缠绕", value: `${mainspringTurns.toFixed(2)} 圈` },
-          { label: "摆轮摆角", value: `${balanceOscillationDeg.toFixed(1)}°` },
-          { label: "棘爪状态", value: currentStage.id === "WindUp" ? "棘齿蓄力中" : "稳压释放" },
+          { label: "上下腔室状态", value: clampGap > 12 ? "准备咬合 / 释放" : "紧密夹合催化" },
+          { label: "已产出氨基酸", value: `${aminoAcidsCount} / 8 颗` },
+          { label: "当前阶段", value: currentStage.labelZh },
         ]
-      : selectedHotspot === "gears"
+      : selectedHotspot === "mrna"
         ? [
-            { label: "48T 主动轮", value: `${gear48Angle.toFixed(1)}°` },
-            { label: "16T 过桥轮", value: `${gear16Angle.toFixed(1)}°` },
-            { label: "传动齿比", value: "3 : 1 反向" },
+            { label: "正读取密码子", value: activeCodon.code },
+            { label: "对应意义", value: activeCodon.aa ? `${activeCodon.aa} · ${activeCodon.zhName}` : "UGA · 停工剪断" },
+            { label: "总进度", value: `${Math.round(progress * 100)}%` },
           ]
-        : selectedHotspot === "musicbox"
+        : selectedHotspot === "trna"
           ? [
-              { label: "当前音符", value: `♪ ${latestNote.note} (${latestNote.freqHz}Hz)` },
-              { label: "已奏音符", value: `${playedNotesCount} / ${NOTES.length}` },
-              { label: "当前乐思", value: latestNote.motif },
+              { label: "当前携带载荷", value: activeCodon.aa ? activeCodon.zhName : "已交接卸货" },
+              { label: "臂膀姿态角", value: `${trnaSwingDeg.toFixed(1)}°` },
+              { label: "配对方式", value: "三字母密码精准对齐" },
             ]
           : [
-              { label: "底座抬升", value: `+${pedestalLift.toFixed(1)} px` },
-              { label: "双翼展角", value: `${craneWingDeg.toFixed(1)}°` },
-              { label: "3D 转台角", value: `${((craneYawRad * 180) / Math.PI).toFixed(1)}°` },
+              { label: "当前角色", value: currentStage.id === "Termination" ? "eRF1 完工剪刀" : "ATP 能量供应" },
+              { label: "作用部位", value: currentStage.id === "Termination" ? "终点信号 UGA" : "推进蓝图前进一格" },
+              { label: "能量释放状态", value: reducedMotion ? "静态展示中" : "平滑供能中" },
             ];
-
-  const gear48Path = useMemo(() => buildGearPath(48, 39, 10, 24, 5), []);
-  const gear16Path = useMemo(() => buildGearPath(20, 14.5, 5, 8, 3), []);
-  const gear32Path = useMemo(() => buildGearPath(35, 27.5, 7, 16, 4), []);
-  const escapeWheelPath = useMemo(() => buildEscapeWheelPath(20, 13.5, 15), []);
-  const microCraneGearPath = useMemo(() => buildGearPath(9.5, 7.2, 2.8, 12, 4), []);
-
-  // Precompute 3/4 bevel turntable tick coordinates rotating with craneYawRad
-  const turntableTicks = useMemo(() => {
-    const ticks: { x1: number; y1: number; x2: number; y2: number }[] = [];
-    for (let i = 0; i < 12; i += 1) {
-      const a = (i / 12) * Math.PI * 2 + craneYawRad;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      ticks.push({
-        x1: 480 + c * 124,
-        y1: 311 + s * 14,
-        x2: 480 + c * 136,
-        y2: 311 + s * 15.6,
-      });
-    }
-    return ticks;
-  }, [craneYawRad]);
 
   return (
     <div data-reduced-motion={reducedMotion ? "true" : "false"} style={{ minHeight: "100vh" }}>
       <header className="header-bar">
         <div className="header-inner">
           <div>
-            <h1 className="masthead-title">Lumina Box · 星曜发条八音盒与机械纸鹤剧场</h1>
-            <p className="masthead-sub">3/4 轴测立体机芯剖面、乐谱驱动钢梳与三维折纸机械偶展陈</p>
+            <h1 className="masthead-title">BioSynth Helix · 细胞核糖体蛋白质合成三维科普剧场</h1>
+            <p className="masthead-sub">立体分子横切动画 · 一目了然看懂细胞如何按照 mRNA 蓝图串起蛋白质</p>
           </div>
           <div className="header-actions">
-            <button
-              type="button"
-              data-testid="audio-toggle-btn"
-              className={`btn ${audioEnabled ? "active" : ""}`}
-              onClick={handleToggleAudio}
-            >
-              {audioEnabled ? "铃音合成：开启 ♪" : "铃音合成：静音"}
-            </button>
             <button
               type="button"
               data-testid="spotlight-toggle-btn"
               className={`btn ${spotlightMode ? "active" : ""}`}
               onClick={() => setSpotlightMode((v) => !v)}
             >
-              {spotlightMode ? "机关聚光：开启" : "机关聚光：关闭"}
+              {spotlightMode ? "聚光讲解：开启" : "聚光讲解：关闭"}
             </button>
             <button
               type="button"
@@ -766,13 +413,13 @@ export function App() {
               className={`btn ${reducedMotion ? "active" : ""}`}
               onClick={handleToggleReducedMotion}
             >
-              {reducedMotion ? "减弱动效：已开" : "减弱动效"}
+              {reducedMotion ? "减弱动画：已开" : "减弱动画"}
             </button>
             <button type="button" data-testid="export-spec-btn" className="btn" onClick={handleExportSpecJson}>
               导出 .json
             </button>
             <button type="button" data-testid="export-svg-btn" className="btn primary" onClick={handleExportSvg}>
-              导出图纸 .svg
+              保存矢量图 .svg
             </button>
           </div>
         </div>
@@ -781,122 +428,93 @@ export function App() {
       <main className="page-wrap">
         <section className="stage-layout">
           <div className="stage-column">
-            {/* True 3/4 Isometric-Perspective Museum Vitrine SVG Stage */}
+            {/* Volumetric 3D Cellular Cutaway SVG Stage */}
             <div className="svg-stage-card">
               <svg
                 ref={svgRef}
-                id="main-luminabox-svg"
+                id="main-biosynth-svg"
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 960 540"
                 data-time-sec={timeSec.toFixed(2)}
                 data-stage={currentStage.id}
                 data-selected-hotspot={selectedHotspot}
                 data-playing={playing ? "true" : "false"}
+                data-amino-acids={aminoAcidsCount}
                 data-reduced-motion={reducedMotion ? "true" : "false"}
                 style={{ width: "100%", height: "auto", display: "block" }}
               >
                 <defs>
-                  <radialGradient id="studioNightGrad" cx="50%" cy="34%" r="72%">
-                    <stop offset="0%" stopColor="#281F19" />
-                    <stop offset="62%" stopColor="#1B1410" />
-                    <stop offset="100%" stopColor="#120D0B" />
+                  <radialGradient id="cytoplasmBgGrad" cx="50%" cy="42%" r="72%">
+                    <stop offset="0%" stopColor="#262019" />
+                    <stop offset="62%" stopColor="#191511" />
+                    <stop offset="100%" stopColor="#100D0B" />
                   </radialGradient>
-                  <linearGradient id="domeGlassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#F5EFE2" stopOpacity="0.16" />
-                    <stop offset="45%" stopColor="#1A1410" stopOpacity="0.02" />
-                    <stop offset="100%" stopColor="#E6D8BF" stopOpacity="0.12" />
+                  <radialGradient id="subunit60OuterGrad" cx="38%" cy="32%" r="68%">
+                    <stop offset="0%" stopColor="#5AA996" />
+                    <stop offset="48%" stopColor="#2F6B5E" />
+                    <stop offset="100%" stopColor="#16352E" />
+                  </radialGradient>
+                  <linearGradient id="subunit60RimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#A7E3D4" stopOpacity="0.72" />
+                    <stop offset="100%" stopColor="#1F4A40" stopOpacity="0.9" />
                   </linearGradient>
-                  <linearGradient id="walnutDeckGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#855136" />
-                    <stop offset="50%" stopColor="#5D3522" />
-                    <stop offset="100%" stopColor="#3B1E12" />
-                  </linearGradient>
-                  <linearGradient id="walnutSideGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#3A2014" />
-                    <stop offset="55%" stopColor="#25130B" />
-                    <stop offset="100%" stopColor="#150A05" />
-                  </linearGradient>
-                  <linearGradient id="walnutFrontGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#522C1B" />
-                    <stop offset="30%" stopColor="#371C10" />
-                    <stop offset="100%" stopColor="#1E0F09" />
-                  </linearGradient>
-                  <linearGradient id="cavityBayGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#100B08" />
-                    <stop offset="38%" stopColor="#1B130E" />
-                    <stop offset="100%" stopColor="#0E0907" />
-                  </linearGradient>
-                  <linearGradient id="brassMetalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#FEF9C3" />
-                    <stop offset="28%" stopColor="#FBBF24" />
-                    <stop offset="72%" stopColor="#B45309" />
-                    <stop offset="100%" stopColor="#78350F" />
-                  </linearGradient>
-                  <linearGradient id="brassBarrelWallGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#92400E" />
-                    <stop offset="35%" stopColor="#D97706" />
-                    <stop offset="70%" stopColor="#78350F" />
-                    <stop offset="100%" stopColor="#451A03" />
-                  </linearGradient>
-                  <linearGradient id="steelBevelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#F8FAFC" />
-                    <stop offset="45%" stopColor="#94A3B8" />
-                    <stop offset="100%" stopColor="#475569" />
-                  </linearGradient>
-                  <linearGradient id="bluedSteelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#60A5FA" />
-                    <stop offset="50%" stopColor="#1D4ED8" />
+                  <radialGradient id="cavityPocketGrad" cx="50%" cy="45%" r="65%">
+                    <stop offset="0%" stopColor="#1E2C28" />
+                    <stop offset="100%" stopColor="#0D1412" />
+                  </radialGradient>
+                  <radialGradient id="subunit40OuterGrad" cx="42%" cy="30%" r="72%">
+                    <stop offset="0%" stopColor="#8E7558" />
+                    <stop offset="52%" stopColor="#574432" />
+                    <stop offset="100%" stopColor="#2C2117" />
+                  </radialGradient>
+                  <linearGradient id="mrnaRibbonGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#93C5FD" />
+                    <stop offset="45%" stopColor="#2563EB" />
                     <stop offset="100%" stopColor="#1E3A8A" />
                   </linearGradient>
-                  <radialGradient id="rubyGemGrad" cx="35%" cy="35%" r="65%">
-                    <stop offset="0%" stopColor="#FDA4AF" />
-                    <stop offset="45%" stopColor="#E11D48" />
-                    <stop offset="100%" stopColor="#881337" />
+                  <radialGradient id="trnaVioletGrad" cx="36%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#C4B5FD" />
+                    <stop offset="52%" stopColor="#7C3AED" />
+                    <stop offset="100%" stopColor="#4C1D95" />
                   </radialGradient>
-                  <linearGradient id="cylinderDrumGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#78350F" />
-                    <stop offset="22%" stopColor="#FCD34D" />
-                    <stop offset="44%" stopColor="#FEFCE8" />
-                    <stop offset="74%" stopColor="#D97706" />
-                    <stop offset="100%" stopColor="#451A03" />
+                  <linearGradient id="goldScissorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#FEF08A" />
+                    <stop offset="50%" stopColor="#F59E0B" />
+                    <stop offset="100%" stopColor="#92400E" />
                   </linearGradient>
-                  <linearGradient id="copperGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#FFEDD5" />
-                    <stop offset="45%" stopColor="#EA580C" />
-                    <stop offset="100%" stopColor="#7C2D12" />
-                  </linearGradient>
-                  <radialGradient id="bloomAuraGrad" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#F5DEAA" stopOpacity={currentStage.id === "HarmonicBloom" ? "0.42" : "0.15"} />
-                    <stop offset="62%" stopColor="#C89B54" stopOpacity={currentStage.id === "HarmonicBloom" ? "0.16" : "0.04"} />
-                    <stop offset="100%" stopColor="#1A1410" stopOpacity="0" />
+                  <radialGradient id="bloomGlowGrad" cx="50%" cy="45%" r="55%">
+                    <stop offset="0%" stopColor="#FDE68A" stopOpacity={currentStage.id === "PeptideBond" || currentStage.id === "Termination" ? "0.24" : "0.1"} />
+                    <stop offset="100%" stopColor="#100D0B" stopOpacity="0" />
                   </radialGradient>
-
-                  <pattern id="genevaStripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
-                    <rect width="7" height="14" fill="#231E1B" />
-                    <rect x="7" width="7" height="14" fill="#2D2621" />
-                  </pattern>
-                  <pattern id="perlageGrain" width="12" height="12" patternUnits="userSpaceOnUse">
-                    <circle cx="6" cy="6" r="5" fill="none" stroke="#3D2E20" strokeWidth="0.65" opacity="0.48" />
-                  </pattern>
-                  <filter id="partShadow" x="-18%" y="-18%" width="140%" height="145%">
-                    <feDropShadow dx="1.8" dy="3.2" stdDeviation="2.4" floodColor="#000000" floodOpacity="0.6" />
+                  <filter id="bioDepthShadow" x="-15%" y="-15%" width="135%" height="140%">
+                    <feDropShadow dx="2" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity="0.58" />
                   </filter>
+                  <clipPath id="mrnaSlotClip">
+                    <rect x="64" y="294" width="832" height="84" rx="10" />
+                  </clipPath>
                 </defs>
 
-                {/* Museum Velvet Backdrop & 3/4 Oblique Cast Floor Shadow */}
-                <rect x="0" y="0" width="960" height="540" fill="url(#studioNightGrad)" />
-                <polygon points="82,520 848,522 924,474 140,476" fill="#000000" opacity="0.56" />
+                {/* Warm Dark Cytoplasm Theatre Backdrop & Stage Shadow */}
+                <rect x="0" y="0" width="960" height="540" fill="url(#cytoplasmBgGrad)" />
+                <circle cx="480" cy="248" r="220" fill="url(#bloomGlowGrad)" />
+                <ellipse cx="480" cy="462" rx="285" ry="22" fill="#000000" opacity="0.52" />
 
-                {/* Subtle Warm Ambient Starlight Points */}
-                <g pointerEvents="none" opacity="0.42">
+                {/* Subtle Floating Organic Vesicle Motes */}
+                <g pointerEvents="none" opacity="0.34">
                   {[
-                    [96, 94, 1.4], [182, 74, 1.1], [790, 84, 1.4], [860, 148, 1.1], [128, 224, 1.1],
-                  ].map(([sx, sy, sr], idx) => (
-                    <circle key={idx} cx={sx} cy={sy} r={sr} fill="#F3E2BA" />
+                    [92, 114, 3.2], [176, 174, 2.2], [840, 128, 3.5], [798, 224, 2.4], [128, 418, 2.6], [826, 408, 2.2],
+                  ].map(([vx, vy, vr], idx) => (
+                    <circle
+                      key={idx}
+                      cx={vx + Math.sin(timeSec * 1.1 + idx) * 5}
+                      cy={vy + Math.cos(timeSec * 0.9 + idx) * 4}
+                      r={vr}
+                      fill="#E5C27D"
+                    />
                   ))}
                 </g>
 
-                {/* Editorial Gallery Header Caption */}
+                {/* Editorial Header Caption */}
                 <g pointerEvents="none">
                   <text
                     data-svg-story-caption="true"
@@ -907,7 +525,7 @@ export function App() {
                     fontSize="12.8"
                     fontWeight="600"
                   >
-                    {stageMeta.story}
+                    {stageMeta.zh}
                   </text>
                   <line x1="26" y1="39" x2="934" y2="39" stroke="#80694F" strokeOpacity="0.48" strokeWidth="0.8" />
                   <text
@@ -924,595 +542,318 @@ export function App() {
                   </text>
                 </g>
 
-                {/* Cutaway Layer 3 (Optional): 3/4 Drafting Pitch Ellipses & Beat Scale */}
-                {showRuler && (
-                  <g id="layer-ruler" data-svg-layer="ruler" pointerEvents="none">
-                    <g transform="translate(344, 436) scale(1, 0.86) skewX(-6)">
-                      <circle cx="0" cy="0" r="43.5" fill="none" stroke="#E5C27D" strokeDasharray="4 3" strokeWidth="1.1" opacity="0.7" />
-                    </g>
-                    <g transform="translate(401, 418) scale(1, 0.86) skewX(-6)">
-                      <circle cx="0" cy="0" r="17.2" fill="none" stroke="#E5C27D" strokeDasharray="3 3" strokeWidth="1.1" opacity="0.7" />
-                    </g>
-                    <g transform="translate(448, 436) scale(1, 0.86) skewX(-6)">
-                      <circle cx="0" cy="0" r="31.2" fill="none" stroke="#E5C27D" strokeDasharray="4 3" strokeWidth="1.1" opacity="0.7" />
-                    </g>
-                    <line x1="74" y1="531" x2="854" y2="531" stroke="#A6957C" strokeWidth="1.2" opacity="0.72" />
-                    {NOTES.map((n) => {
-                      const bx = 80 + (n.beatSec / DURATION) * 768;
-                      const struck = timeSec >= n.beatSec;
-                      return (
-                        <line key={n.id} x1={bx} y1="525" x2={bx} y2="535" stroke={struck ? "#E5C27D" : "#6E5D49"} strokeWidth={struck ? "2.2" : "1.2"} />
-                      );
-                    })}
-                    <circle cx={80 + progress * 768} cy="531" r="4" fill="#E5C27D" stroke="#FAF6EE" strokeWidth="1.2" />
-                    <text x="862" y="535" fill="#E5C27D" fontFamily="monospace" fontSize="9.5" fontWeight="700">
-                      {timeSec.toFixed(2)}s
-                    </text>
-                  </g>
-                )}
-
-                {/* Back Half of Arched Crystal Glass Bell Cloche */}
-                <g pointerEvents="none">
-                  <circle cx="480" cy="196" r="142" fill="url(#bloomAuraGrad)" />
-                  <ellipse cx="480" cy="314" rx="208" ry="22" fill="#120E0B" fillOpacity="0.58" stroke="#B89867" strokeWidth="1.4" />
-                  <path
-                    d="M 272 314 L 272 184 C 272 68, 688 68, 688 184 L 688 314 A 208 22 0 0 1 272 314 Z"
-                    fill="url(#domeGlassGrad)"
-                    stroke="#E8DCC6"
-                    strokeOpacity="0.28"
-                    strokeWidth="1.5"
-                  />
-                  <path d="M 336 324 C 336 164, 398 84, 480 82" fill="none" stroke="#F5EFE2" strokeOpacity="0.14" strokeWidth="1" />
-                  <path d="M 624 324 C 624 164, 562 84, 480 82" fill="none" stroke="#F5EFE2" strokeOpacity="0.14" strokeWidth="1" />
-                </g>
-
-                {/* True 3/4 Extruded Walnut Music-Box Cabinet (Front Face + Top Deck + Right Side Wall + Recessed Inner Chamber) */}
-                <g id="cabinet-shell" data-3d-cabinet="true">
-                  {/* Rear perspective right brass bun foot */}
-                  <polygon points="872,468 892,468 888,476 876,476" fill="url(#brassBarrelWallGrad)" stroke="#451A03" strokeWidth="0.8" />
-                  {/* Front 4 Turned Brass Claw/Bun Feet */}
-                  {[92, 232, 696, 822].map((fx) => (
-                    <g key={fx}>
-                      <polygon points={`${fx - 13},514 ${fx + 13},514 ${fx + 9},524 ${fx - 9},524`} fill="url(#brassMetalGrad)" stroke="#78350F" strokeWidth="0.9" />
-                      <polygon points={`${fx + 13},514 ${fx + 20},508 ${fx + 16},518 ${fx + 9},524`} fill="#78350F" />
-                    </g>
-                  ))}
-
-                  {/* 3/4 Perspective Walnut Top Deck Surface (Depth Vector +60, -48) */}
-                  <polygon points="56,344 116,296 904,296 844,344" fill="url(#walnutDeckGrad)" stroke="#B45309" strokeWidth="2.1" />
-                  {/* Inlaid Brass & Satinwood Purfling Trim on Top Deck */}
-                  <polygon points="78,338 126,302 884,302 836,338" fill="none" stroke="#F59E0B" strokeOpacity="0.58" strokeWidth="1.4" />
-                  {/* 3/4 Perspective Right Side Walnut Wall Panel */}
-                  <polygon points="844,344 904,296 904,466 844,514" fill="url(#walnutSideGrad)" stroke="#92400E" strokeWidth="1.9" />
-                  <polygon points="854,352 894,319 894,458 854,491" fill="none" stroke="#B45309" strokeOpacity="0.45" strokeWidth="1.2" />
-
-                  {/* 3D Elliptical Brass & Velvet Turntable Platform Seated into Walnut Top Deck */}
-                  <ellipse cx="480" cy="316" rx="146" ry="20" fill="#140B07" opacity="0.6" />
-                  <path d="M 338,313 L 338,320 A 142 18 0 0 0 622,320 L 622,313 Z" fill="url(#brassBarrelWallGrad)" stroke="#78350F" strokeWidth="0.9" />
-                  <ellipse cx="480" cy="312" rx="142" ry="18" fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="1.2" />
-                  <ellipse cx="480" cy="311" rx="122" ry="14" fill="#1F2E28" stroke="#B89867" strokeWidth="0.9" />
-                  {turntableTicks.map((tk, idx) => (
-                    <line key={idx} x1={tk.x1} y1={tk.y1} x2={tk.x2} y2={tk.y2} stroke="#FEF3C7" strokeOpacity="0.62" strokeWidth="1.2" />
-                  ))}
-                  {/* Machined Push-Rod Slot in Turntable Deck */}
-                  <ellipse cx="480" cy="311" rx="16" ry="4.2" fill="#0B0705" stroke="#9A5B25" strokeWidth="0.8" />
-
-                  {/* Front Cutaway Mahogany Cabinet Faceplate */}
-                  <rect x="56" y="344" width="788" height="170" rx="6" fill="url(#walnutFrontGrad)" stroke="#D97706" strokeWidth="2.2" />
-                  {/* 3D Wrap-Around Brass Corner Brackets + Screws */}
-                  <path d="M 56 370 L 56 344 L 84 344 M 816 344 L 844 344 L 844 370 M 56 488 L 56 514 L 84 514 M 816 514 L 844 514 L 844 488" fill="none" stroke="#FBBF24" strokeWidth="3.0" />
-                  <path d="M 844 344 L 866 326 M 844 514 L 866 496" stroke="#D97706" strokeWidth="2.6" />
-                  <ChamferScrew x={66} y={354} r={2.3} />
-                  <ChamferScrew x={834} y={354} r={2.3} />
-                  <ChamferScrew x={66} y={504} r={2.3} />
-                  <ChamferScrew x={834} y={504} r={2.3} />
-
-                  {/* Deep Recessed 3D Cutaway Inner Chamber (Outer Opening: x=76..824, y=356..498; Inner Back Wall: inset +20, -14) */}
-                  <rect x="76" y="356" width="748" height="142" rx="6" fill="url(#cavityBayGrad)" stroke="#92400E" strokeWidth="1.9" />
-                  {/* 3D Visible Inner Left Box Wall Cross-Section */}
-                  <polygon points="76,356 96,370 96,484 76,498" fill="#2A150C" stroke="#5C3422" strokeWidth="0.9" />
-                  {/* 3D Visible Inner Mahogany Top Ceiling Underside */}
-                  <polygon points="76,356 824,356 814,370 96,370" fill="#120906" stroke="#451A03" strokeWidth="0.8" />
-                  {/* 3D Visible Perspective Mahogany Chamber Floor */}
-                  <polygon points="76,498 96,484 814,484 824,498" fill="#2C180E" stroke="#78350F" strokeWidth="0.9" />
-                  {/* Inner Rear Wall Perlage Pattern */}
-                  <rect x="96" y="370" width="718" height="114" fill="url(#perlageGrain)" />
-
-                  {/* Stepped Côtes de Genève Dark Bronze Movement Mainplates + Brass Standoff Pillars */}
-                  <path d="M 102 376 L 272 376 C 280 376, 282 480, 270 480 L 102 480 Z" fill="url(#genevaStripes)" stroke="#755D43" strokeWidth="1.1" opacity="0.92" />
-                  <path d="M 294 382 C 328 373, 472 373, 502 386 L 502 480 L 294 480 Z" fill="url(#genevaStripes)" stroke="#755D43" strokeWidth="1.1" opacity="0.92" />
-                  <ChamferScrew x={110} y={384} r={2.5} />
-                  <ChamferScrew x={264} y={472} r={2.5} />
-                  <ChamferScrew x={302} y={390} r={2.5} />
-                  <ChamferScrew x={494} y={472} r={2.5} />
-
-                  {/* Cast Floor Contact Shadows Inside Chamber */}
-                  <ellipse cx="144" cy="489" rx="46" ry="5.5" fill="#000000" opacity="0.62" />
-                  <ellipse cx="348" cy="489" rx="52" ry="5.5" fill="#000000" opacity="0.58" />
-                  <ellipse cx="452" cy="489" rx="34" ry="5" fill="#000000" opacity="0.54" />
-                  <ellipse cx="606" cy="489" rx="84" ry="6" fill="#000000" opacity="0.58" />
-
-                  {/* Brass Engraved Front Escutcheon Plaque */}
-                  <rect x="362" y="500" width="176" height="15" rx="4" fill="url(#brassMetalGrad)" stroke="#78350F" strokeWidth="0.8" />
-                  <text x="450" y="510.5" textAnchor="middle" fill="#23120B" fontFamily="monospace" fontSize="9.2" fontWeight="800">
-                    LUMINA BOX · CALIBRE No.08
-                  </text>
-                </g>
-
-                {/* HOTSPOT 1: 3D Mainspring Barrel, Axial Winding Key & Swiss Escapement */}
+                {/* HOTSPOT 1: 3D Volumetric 80S Ribosome Cutaway (60S Dome + Cutaway Exit Tunnel + 40S Base) */}
                 <g
-                  data-hotspot="escapement"
-                  className={focusClass("escapement")}
+                  data-hotspot="ribosome"
+                  data-subunit-gap={clampGap.toFixed(2)}
+                  className={focusClass("ribosome")}
                   style={{ cursor: "pointer" }}
-                  onMouseEnter={() => setHoveredHotspot("escapement")}
+                  onMouseEnter={() => setHoveredHotspot("ribosome")}
                   onMouseLeave={() => setHoveredHotspot(null)}
-                  onClick={() => selectHotspot("escapement")}
+                  onClick={() => selectHotspot("ribosome")}
                 >
-                  <rect x="18" y="354" width="266" height="146" fill="transparent" />
-                  <rect x="104" y="357" width="166" height="16" rx="2" fill="#17100C" stroke="#7A5B36" strokeOpacity="0.7" strokeWidth="0.8" />
-                  <text x="187" y="368.5" textAnchor="middle" fill="#E6D3AF" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
-                    1. 发条盒与瑞士擒纵机构
-                  </text>
+                  {/* 60S Large Subunit (upper dome + 3D cutaway reaction pockets + exit tunnel) */}
+                  <g transform={`translate(0, ${(-clampGap * 0.65).toFixed(2)})`} filter="url(#bioDepthShadow)">
+                    {/* Back shadow lip giving 3D wall thickness */}
+                    <path
+                      d="M 244 298 C 236 164, 344 102, 480 102 C 616 102, 724 164, 716 298 C 682 310, 278 310, 244 298 Z"
+                      fill="#122B25"
+                      transform="translate(8, -6)"
+                    />
+                    {/* Main sculpted 60S shell */}
+                    <path
+                      d="M 244 298 C 236 164, 344 102, 480 102 C 616 102, 724 164, 716 298 C 682 310, 278 310, 244 298 Z"
+                      fill="url(#subunit60OuterGrad)"
+                      stroke="url(#subunit60RimGrad)"
+                      strokeWidth="2.4"
+                    />
+                    {/* Soft top crescent highlight on 60S dome */}
+                    <path d="M 294 176 C 344 126, 444 114, 520 120" fill="none" stroke="#D1FAE5" strokeOpacity="0.28" strokeWidth="5" strokeLinecap="round" />
 
-                  {/* 3D Side Brass Winding Key Shaft & Escutcheon Boss Rotating Around X-Axis */}
-                  <g transform="translate(56, 430)">
-                    <ellipse cx="0" cy="0" rx="4" ry="11" fill="url(#brassMetalGrad)" stroke="#78350F" strokeWidth="0.8" />
-                    <rect x="-22" y="-4" width="22" height="8" rx="2" fill="url(#brassMetalGrad)" stroke="#78350F" strokeWidth="0.6" />
-                    <g transform={`translate(-27, 0) scale(1, ${Math.abs(windingKeyScaleY) < 0.14 ? 0.14 : windingKeyScaleY})`}>
-                      <ellipse cx="-8" cy="-10" rx="11" ry="8.5" fill="none" stroke={windingKeyShade > 0.5 ? "#D97706" : "#FBBF24"} strokeWidth="4.2" />
-                      <ellipse cx="-8" cy="10" rx="11" ry="8.5" fill="none" stroke={windingKeyShade > 0.5 ? "#D97706" : "#FBBF24"} strokeWidth="4.2" />
-                      <ellipse cx="-8" cy="-10" rx="11" ry="8.5" fill="none" stroke="#FEF9C3" strokeOpacity="0.5" strokeWidth="1" />
-                    </g>
-                  </g>
-
-                  {/* 3D Oblique Stepped Mainspring Barrel Drum + Coiled Copper Spring */}
-                  <g transform="translate(142, 434) scale(1, 0.86) skewX(-6)">
-                    {/* Barrel Cylindrical Drum Extrusion Wall in Depth */}
-                    {[6.5, 4.5, 2.5].map((off) => (
-                      <g key={off} transform={`translate(${off}, ${off * 1.15}) rotate(${-unwindProgress * 120})`}>
-                        <path d={buildGearPath(44, 38, 34, 22, 0)} fill="url(#brassBarrelWallGrad)" />
+                    {/* Carved 3D Inner Reaction Cavity + E / P / A Pocket Alcoves */}
+                    <path
+                      d="M 304 298 C 304 218, 376 196, 480 196 C 584 196, 656 218, 656 298 Z"
+                      fill="url(#cavityPocketGrad)"
+                      stroke="#4D9C89"
+                      strokeOpacity="0.55"
+                      strokeWidth="1.6"
+                    />
+                    {/* 3 Recessed Pocket Wells with clean top labels */}
+                    {[
+                      { cx: 396, label: "退出位", tint: "#334155" },
+                      { cx: 480, label: "装配中心", tint: "#2F6B5E" },
+                      { cx: 564, label: "进位口", tint: "#4C1D95" },
+                    ].map((pk) => (
+                      <g key={pk.label}>
+                        <rect x={pk.cx - 32} y="218" width="64" height="74" rx="16" fill={pk.tint} fillOpacity="0.34" stroke="#94A3B8" strokeOpacity="0.22" strokeWidth="1" />
+                        <text x={pk.cx} y="212" textAnchor="middle" fill="#CBE3DD" fontFamily="PingFang SC, sans-serif" fontSize="9.8" fontWeight="600">
+                          {pk.label}
+                        </text>
                       </g>
                     ))}
-                    <g transform={`rotate(${-unwindProgress * 120})`} filter="url(#partShadow)">
-                      <path d={buildGearPath(44, 38, 34, 22, 0)} fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="0.9" />
-                    </g>
-                    <circle cx="0" cy="0" r="36" fill="#120905" stroke="#EA580C" strokeWidth="2.4" />
+
+                    {/* Carved 3D Peptidyl Exit Tunnel curving smoothly up out of 60S */}
                     <path
-                      d={buildSpiralPath(0, 0, 6.5, 32, mainspringTurns, -windUpFactor * 5)}
-                      fill="none"
-                      stroke="url(#copperGrad)"
-                      strokeWidth="3.6"
-                      strokeLinecap="round"
+                      d="M 464 216 C 464 166, 482 132, 488 101 L 516 101 C 510 138, 498 168, 498 216 Z"
+                      fill="#121A18"
+                      stroke="#6EC5B0"
+                      strokeOpacity="0.45"
+                      strokeWidth="1.4"
                     />
-                    <RubyChaton x={0} y={0} r={4.5} />
+                    <text x="312" y="152" fill="#D1FAE5" fontFamily="PingFang SC, serif" fontSize="11.5" fontWeight="600" opacity="0.88">
+                      60S 组装大亚基
+                    </text>
                   </g>
 
-                  {/* Pivoted Steel Click Pawl latching ratchet wheel */}
-                  <g transform={`translate(174, 394) rotate(${pawlAngle})`}>
-                    <path d="M 0 0 L -22 14 L -16 20 L 6 5 Z" fill="url(#steelBevelGrad)" stroke="#0F172A" strokeWidth="0.9" />
-                    <ChamferScrew x={0} y={0} r={2.8} />
+                  {/* 40S Small Subunit Base */}
+                  <g transform={`translate(0, ${(clampGap * 0.55).toFixed(2)})`} filter="url(#bioDepthShadow)">
+                    <path
+                      d="M 264 348 C 254 416, 356 448, 480 448 C 604 448, 706 416, 696 348 C 646 336, 314 336, 264 348 Z"
+                      fill="#231B13"
+                      transform="translate(6, 5)"
+                    />
+                    <path
+                      d="M 264 348 C 254 416, 356 448, 480 448 C 604 448, 706 416, 696 348 C 646 336, 314 336, 264 348 Z"
+                      fill="url(#subunit40OuterGrad)"
+                      stroke="#C89B54"
+                      strokeOpacity="0.72"
+                      strokeWidth="2"
+                    />
+                    <text x="480" y="424" textAnchor="middle" fill="#F3E2BA" fontFamily="PingFang SC, serif" fontSize="11.5" fontWeight="600" opacity="0.9">
+                      40S 读码小亚基
+                    </text>
                   </g>
 
-                  {/* 3D Extruded 15-Tooth Club-Foot Escape Wheel & Pallet Fork */}
-                  <g transform="translate(212, 404) scale(1, 0.86) skewX(-6)">
-                    <g transform={`translate(3.5, 4) rotate(${escapeWheelDeg})`}>
-                      <path d={escapeWheelPath} fill="#78350F" />
+                  {(selectedHotspot === "ribosome" || hoveredHotspot === "ribosome") && (
+                    <path
+                      d="M 234 128 L 234 100 L 264 100 M 696 100 L 726 100 L 726 128 M 234 428 L 234 456 L 264 456 M 696 456 L 726 456 L 726 428"
+                      fill="none"
+                      stroke="#E5C27D"
+                      strokeOpacity={selectedHotspot === "ribosome" ? 1 : 0.45}
+                      strokeWidth={selectedHotspot === "ribosome" ? "1.8" : "1.1"}
+                      className={selectedHotspot === "ribosome" ? "hotspot-pulse" : undefined}
+                    />
+                  )}
+                </g>
+
+                {/* HOTSPOT 2: 3D Sliding mRNA Blueprint Coding Tape */}
+                <g
+                  data-hotspot="mrna"
+                  className={focusClass("mrna")}
+                  style={{ cursor: "pointer" }}
+                  onMouseEnter={() => setHoveredHotspot("mrna")}
+                  onMouseLeave={() => setHoveredHotspot(null)}
+                  onClick={() => selectHotspot("mrna")}
+                >
+                  <rect x="64" y="294" width="832" height="72" fill="transparent" />
+                  <g clipPath="url(#mrnaSlotClip)">
+                    {/* Dual-bevel 3D undulating RNA backbone strand */}
+                    <path d="M 60 330 C 260 318, 480 342, 700 328 C 790 322, 850 328, 904 330" fill="none" stroke="#0F172A" strokeWidth="14" strokeLinecap="round" opacity="0.6" />
+                    <path d="M 60 328 C 260 316, 480 340, 700 326 C 790 320, 850 326, 904 328" fill="none" stroke="url(#mrnaRibbonGrad)" strokeWidth="10" strokeLinecap="round" />
+
+                    {/* Smoothly sliding 3D codon pills (AUG .. CAG + UGA stop signal) */}
+                    <g transform={`translate(${mrnaSlidePx.toFixed(1)}, 0)`}>
+                      {ALL_CODONS.map((cd, idx) => {
+                        const x = 310 + idx * 62;
+                        const worldX = x + mrnaSlidePx;
+                        const inCenter = Math.abs(worldX - 480) < 40;
+                        const isStop = cd.kind === "stop_codon";
+                        return (
+                          <g key={cd.code} transform={`translate(${x}, 328)`}>
+                            <rect
+                              x="-24"
+                              y="-14"
+                              width="48"
+                              height="28"
+                              rx="7"
+                              fill={isStop ? "#7C2D12" : inCenter ? "#1E3A8A" : "#172554"}
+                              stroke={isStop ? "#F97316" : inCenter ? "#93C5FD" : "#3B82F6"}
+                              strokeWidth={inCenter ? "2" : "1.2"}
+                            />
+                            <text x="0" y="3.5" textAnchor="middle" fill="#FAF6EE" fontFamily="monospace" fontSize="11.5" fontWeight="700">
+                              {cd.code}
+                            </text>
+                          </g>
+                        );
+                      })}
                     </g>
-                    <g transform={`rotate(${escapeWheelDeg})`} filter="url(#partShadow)">
-                      <path d={escapeWheelPath} fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="0.7" />
-                    </g>
-                    <RubyChaton x={0} y={0} r={3.1} />
-                  </g>
-                  <g transform={`translate(230, 420) rotate(${palletForkDeg})`}>
-                    <path d="M -14 -8 L 0 0 L -14 8 L -11 4 L -3 0 L -11 -4 Z" fill="url(#steelBevelGrad)" />
-                    <rect x="-15" y="-9.5" width="4" height="3" fill="#E11D48" />
-                    <rect x="-15" y="6.5" width="4" height="3" fill="#E11D48" />
                   </g>
 
-                  {/* 3D Oblique Glucydur Balance Wheel & Hairspring */}
-                  <g transform="translate(242, 444) scale(1, 0.86) skewX(-6)">
-                    <circle cx="3" cy="3.5" r="24" fill="none" stroke="#78350F" strokeWidth="4.2" opacity="0.82" />
-                    <g transform={`rotate(${balanceOscillationDeg})`} filter="url(#partShadow)">
-                      <circle cx="0" cy="0" r="24" fill="none" stroke="url(#brassMetalGrad)" strokeWidth="4.2" />
-                      <line x1="-22" y1="0" x2="22" y2="0" stroke="#FDE68A" strokeWidth="2.4" />
-                      <line x1="0" y1="-22" x2="0" y2="22" stroke="#FDE68A" strokeWidth="2.4" />
-                      {[0, 60, 120, 180, 240, 300].map((deg) => (
-                        <circle key={deg} cx={Math.cos((deg * Math.PI) / 180) * 25.5} cy={Math.sin((deg * Math.PI) / 180) * 25.5} r="1.8" fill="#FEF3C7" />
+                  <text x="86" y="362" fill="#93C5FD" fontFamily="PingFang SC, monospace" fontSize="10.2" fontWeight="600">
+                    mRNA 遗传密码带 (5′ → 3′ 推进)
+                  </text>
+
+                  {(selectedHotspot === "mrna" || hoveredHotspot === "mrna") && (
+                    <path
+                      d="M 70 308 L 70 294 L 90 294 M 870 294 L 890 294 L 890 308 M 70 352 L 70 366 L 90 366 M 870 366 L 890 366 L 890 352"
+                      fill="none"
+                      stroke="#E5C27D"
+                      strokeOpacity={selectedHotspot === "mrna" ? 1 : 0.45}
+                      strokeWidth={selectedHotspot === "mrna" ? "1.6" : "1.1"}
+                      className={selectedHotspot === "mrna" ? "hotspot-pulse" : undefined}
+                    />
+                  )}
+                </g>
+
+                {/* HOTSPOT 3: 3D Cloverleaf L-fold tRNA Arms + Depth-Sorted Growing Polypeptide Helix */}
+                <g
+                  data-hotspot="trna"
+                  data-trna-swing-deg={trnaSwingDeg.toFixed(2)}
+                  data-sub-gap={clampGap.toFixed(2)}
+                  className={focusClass("trna")}
+                  style={{ cursor: "pointer" }}
+                  onMouseEnter={() => setHoveredHotspot("trna")}
+                  onMouseLeave={() => setHoveredHotspot(null)}
+                  onClick={() => selectHotspot("trna")}
+                >
+                  <rect x="496" y="80" width="176" height="190" fill="transparent" />
+
+                  {/* Docked P-site tRNA stabilizing root of peptide helix (left-of-center so center 480 clicks Ribosome cleanly) */}
+                  {timeSec >= 0.35 && timeSec < 7.2 && (
+                    <g transform={`translate(432, 266) rotate(${(trnaSwingDeg * 0.2).toFixed(2)})`} opacity={1 - smoothstep(6.6, 7.2, timeSec)}>
+                      <path d={trnaCloverPath} transform="scale(0.84)" fill="url(#trnaVioletGrad)" stroke="#DDD6FE" strokeWidth="1.6" />
+                      <line x1="-10" y1="30" x2="-10" y2="39" stroke="#FDE68A" strokeWidth="2.2" strokeLinecap="round" />
+                      <line x1="0" y1="30" x2="0" y2="39" stroke="#FDE68A" strokeWidth="2.2" strokeLinecap="round" />
+                      <line x1="10" y1="30" x2="10" y2="39" stroke="#FDE68A" strokeWidth="2.2" strokeLinecap="round" />
+                    </g>
+                  )}
+
+                  {/* Active Swooping / Docking 3D Cloverleaf tRNA */}
+                  {incomingTrnaOpacity > 0.02 && (
+                    <g
+                      transform={`translate(${incomingTrnaX.toFixed(1)}, ${incomingTrnaY.toFixed(1)}) rotate(${trnaSwingDeg.toFixed(2)})`}
+                      opacity={incomingTrnaOpacity}
+                      filter="url(#bioDepthShadow)"
+                    >
+                      <path d={trnaCloverPath} transform="scale(0.88)" fill="url(#trnaVioletGrad)" stroke="#EDE9FE" strokeWidth="1.8" />
+                      {/* Anticodon triplet prongs */}
+                      {[-10, 0, 10].map((px) => (
+                        <line key={px} x1={px} y1="30" x2={px} y2="39" stroke="#93C5FD" strokeWidth="2.2" strokeLinecap="round" />
                       ))}
-                      <path d={buildSpiralPath(0, 0, 3, 12, 2.5, 0)} fill="none" stroke="#FB923C" strokeWidth="1.3" />
-                    </g>
-                    <RubyChaton x={0} y={0} r={3.5} />
-                  </g>
-
-                  {(selectedHotspot === "escapement" || hoveredHotspot === "escapement") && (
-                    <path
-                      d="M 88 382 L 88 370 L 102 370 M 266 370 L 280 370 L 280 382 M 88 476 L 88 490 L 102 490 M 266 490 L 280 490 L 280 476"
-                      fill="none"
-                      stroke="#E5C27D"
-                      strokeOpacity={selectedHotspot === "escapement" ? 1 : 0.45}
-                      strokeWidth={selectedHotspot === "escapement" ? "1.6" : "1.1"}
-                      className={selectedHotspot === "escapement" ? "hotspot-pulse" : undefined}
-                    />
-                  )}
-                </g>
-
-                {/* HOTSPOT 2: True 3/4 Extruded Coupled Meshing Gear Train 48T : 16T : 32T */}
-                <g
-                  data-hotspot="gears"
-                  className={focusClass("gears")}
-                  style={{ cursor: "pointer" }}
-                  onMouseEnter={() => setHoveredHotspot("gears")}
-                  onMouseLeave={() => setHoveredHotspot(null)}
-                  onClick={() => selectHotspot("gears")}
-                >
-                  <rect x="286" y="354" width="222" height="146" fill="transparent" />
-                  <rect x="298" y="357" width="188" height="16" rx="2" fill="#17100C" stroke="#7A5B36" strokeOpacity="0.7" strokeWidth="0.8" />
-                  <text x="392" y="368.5" textAnchor="middle" fill="#E6D3AF" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
-                    2. 48T:16T:32T 立体咬合轮系
-                  </text>
-
-                  {/* Machined Vertical Steel Actuation Rod Driving Up Into Internal Ceiling Slot (Inside Cutaway Chamber Only) */}
-                  <rect x="462" y="370" width="16" height="8" rx="2" fill="url(#brassBarrelWallGrad)" stroke="#FEF3C7" strokeWidth="0.6" />
-                  <line
-                    x1={448 + Math.cos((gear32Angle * Math.PI) / 180) * 14}
-                    y1={436 + Math.sin((gear32Angle * Math.PI) / 180) * 12}
-                    x2="470"
-                    y2="374"
-                    stroke="#0A0604"
-                    strokeOpacity="0.58"
-                    strokeWidth="6.2"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1={448 + Math.cos((gear32Angle * Math.PI) / 180) * 14}
-                    y1={436 + Math.sin((gear32Angle * Math.PI) / 180) * 12}
-                    x2="470"
-                    y2="374"
-                    stroke="url(#steelBevelGrad)"
-                    strokeWidth="4.2"
-                    strokeLinecap="round"
-                  />
-
-                  <Gear3D cx={344} cy={436} angle={gear48Angle} path={gear48Path} topFill="url(#brassMetalGrad)" depthFill="#78350F" hubR={7.5} rubyR={4.0} tag="48T" />
-                  <Gear3D cx={401} cy={418} angle={gear16Angle} path={gear16Path} topFill="url(#steelBevelGrad)" depthFill="#334155" hubR={4.8} rubyR={2.6} tag="16T" />
-                  <Gear3D cx={448} cy={436} angle={gear32Angle} path={gear32Path} topFill="url(#brassMetalGrad)" depthFill="#78350F" hubR={6.2} rubyR={3.2} tag="32T" showScrew />
-
-                  {(selectedHotspot === "gears" || hoveredHotspot === "gears") && (
-                    <path
-                      d="M 290 382 L 290 370 L 304 370 M 492 370 L 506 370 L 506 382 M 290 476 L 290 490 L 304 490 M 492 490 L 506 490 L 506 476"
-                      fill="none"
-                      stroke="#E5C27D"
-                      strokeOpacity={selectedHotspot === "gears" ? 1 : 0.45}
-                      strokeWidth={selectedHotspot === "gears" ? "1.6" : "1.1"}
-                      className={selectedHotspot === "gears" ? "hotspot-pulse" : undefined}
-                    />
-                  )}
-                </g>
-
-                {/* HOTSPOT 3: 3D Brass Music Cylinder with Radial 3D Pins, Occlusion & Cantilever Steel Comb */}
-                <g
-                  data-hotspot="musicbox"
-                  className={focusClass("musicbox")}
-                  style={{ cursor: "pointer" }}
-                  onMouseEnter={() => setHoveredHotspot("musicbox")}
-                  onMouseLeave={() => setHoveredHotspot(null)}
-                  onClick={() => selectHotspot("musicbox")}
-                >
-                  <rect x="514" y="354" width="308" height="146" fill="transparent" />
-                  <rect x="524" y="357" width="166" height="16" rx="2" fill="#17100C" stroke="#7A5B36" strokeOpacity="0.7" strokeWidth="0.8" />
-                  <text x="607" y="368.5" textAnchor="middle" fill="#E6D3AF" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
-                    3. 乐谱滚筒与 12 音悬臂钢梳
-                  </text>
-
-                  {/* 3D Brass Music Cylinder + Pillow Stanchions + 3/4 End Caps */}
-                  <polygon points="524,394 532,389 532,420 524,424" fill="#334155" />
-                  <polygon points="682,388 690,384 690,414 682,418" fill="#475569" />
-                  <rect x="520" y="395" width="174" height="8" rx="3" fill="url(#steelBevelGrad)" />
-                  {/* Back-left shadowed end cap + cylinder barrel + glossy front-right cap */}
-                  <ellipse cx="534" cy="399" rx="7.5" ry="22" fill="#78350F" stroke="#F59E0B" strokeWidth="1.2" />
-                  <rect x="534" y="377" width="144" height="44" fill="url(#cylinderDrumGrad)" stroke="#FDE68A" strokeWidth="1.1" />
-                  <ellipse cx="678" cy="399" rx="7.5" ry="22" fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="1.2" />
-                  <ellipse cx="678" cy="399" rx="4" ry="11" fill="#78350F" opacity="0.6" />
-                  <RubyChaton x={524} y={399} r={2.8} />
-                  <RubyChaton x={688} y={399} r={2.8} />
-
-                  {/* Rotating 3D Brass Pins Protruding Radially Along Cylinder Surface Normals */}
-                  {NOTES.map((note) => {
-                    const pinX = 543 + note.tineIndex * 11.4;
-                    const relAngle = (note.beatSec - timeSec) * ((Math.PI * 2) / DURATION) * 1.45;
-                    const visCos = Math.cos(relAngle);
-                    if (visCos < 0.05) return null;
-                    const sinA = Math.sin(relAngle);
-                    const baseY = 399 + sinA * 19.5;
-                    const normalY = sinA * 3.8;
-                    const normalX = visCos * 1.4;
-                    const isPlucking = Math.abs(timeSec - note.beatSec) <= 0.12;
-                    return (
-                      <g key={note.id} opacity={0.38 + visCos * 0.62}>
-                        <line
-                          x1={pinX}
-                          y1={baseY}
-                          x2={pinX + normalX}
-                          y2={baseY + normalY}
-                          stroke="#78350F"
-                          strokeWidth="1.9"
-                          strokeLinecap="round"
-                        />
-                        <circle
-                          data-cylinder-pin={note.id}
-                          cx={pinX + normalX}
-                          cy={baseY + normalY}
-                          r={isPlucking ? 3.5 : 2.3}
-                          fill={isPlucking ? "#FFFFFF" : "#FEF08A"}
-                          stroke="#78350F"
-                          strokeWidth="0.7"
-                        />
-                      </g>
-                    );
-                  })}
-
-                  {/* 3D Beveled Steel Comb Bedplate with Side Thickness Skirt & 4 Blued Screws */}
-                  <polygon points="532,487 684,487 689,482 537,482" fill="#1E293B" />
-                  <rect x="530" y="472" width="152" height="17" rx="3" fill="url(#steelBevelGrad)" stroke="#CBD5E1" strokeWidth="1" filter="url(#partShadow)" />
-                  <rect x="534" y="468" width="144" height="4.5" rx="2" fill="url(#brassMetalGrad)" />
-                  <ChamferScrew x={538} y={480.5} r={2.5} />
-                  <ChamferScrew x={582} y={480.5} r={2.5} slotDeg={80} />
-                  <ChamferScrew x={628} y={480.5} r={2.5} slotDeg={120} />
-                  <ChamferScrew x={672} y={480.5} r={2.5} slotDeg={15} />
-
-                  {/* 12 Graduated Cantilever Steel Comb Tines with Shadow & Smooth Ringdown */}
-                  {COMB_TINES.map((tine) => {
-                    const baseX = 543 + tine.index * 11.4;
-                    const baseY = 472;
-                    const tipY = 415 + tine.index * 0.85;
-                    const activeNote = activePluckedNotes.find((n) => n.tineIndex === tine.index);
-                    let tipDx = 0;
-                    if (activeNote) {
-                      const dt = timeSec - activeNote.beatSec;
-                      tipDx =
-                        dt <= 0.052
-                          ? 4.8 * smoothstep(0, 0.015, dt)
-                          : Math.exp(-(dt - 0.052) * 14) * Math.cos((dt - 0.052) * 52) * 4.5;
-                    }
-                    const ctrlY = (baseY + tipY) / 2;
-                    const tineD = `M ${baseX} ${baseY} Q ${baseX + tipDx * 0.35} ${ctrlY} ${(baseX + tipDx).toFixed(2)} ${tipY}`;
-                    return (
-                      <g key={tine.index}>
-                        <path
-                          d={`M ${baseX + 1.4} ${baseY + 1} Q ${baseX + 1.4 + tipDx * 0.35} ${ctrlY} ${(baseX + 1.4 + tipDx).toFixed(2)} ${tipY}`}
-                          fill="none"
-                          stroke="#0F172A"
-                          strokeWidth="3.9"
-                          strokeLinecap="round"
-                        />
-                        <path
-                          data-comb-tine={tine.index}
-                          data-active-tine={activeNote ? "true" : "false"}
-                          d={tineD}
-                          fill="none"
-                          stroke={activeNote ? "#F3E2BA" : "#E2E8F0"}
-                          strokeWidth={activeNote ? "3.2" : "2.4"}
-                          strokeLinecap="round"
-                        />
-                        {activeNote && (
-                          <polygon
-                            points={`${baseX + tipDx},${tipY - 6.2} ${baseX + tipDx + 1.8},${tipY - 1.8} ${baseX + tipDx + 6.2},${tipY} ${baseX + tipDx + 1.8},${tipY + 1.8} ${baseX + tipDx},${tipY + 6.2} ${baseX + tipDx - 1.8},${tipY + 1.8} ${baseX + tipDx - 6.2},${tipY} ${baseX + tipDx - 1.8},${tipY - 1.8}`}
-                            fill="#FAF3E6"
-                          />
-                        )}
-                      </g>
-                    );
-                  })}
-
-                  {/* Beveled Side Score Roll Plaque Seated Inside Bay 3 */}
-                  <g data-testid="score-roll-plaque" transform="translate(696, 372)">
-                    <polygon points="120,2 125,-3 125,113 120,118" fill="#451A03" />
-                    <rect x="0" y="0" width="120" height="116" rx="4" fill="#17100C" stroke="#8E6C3E" strokeWidth="1.2" />
-                    <text x="10" y="20" fill="#B5A48B" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
-                      曲目音窗 · {playedNotesCount}/{NOTES.length}
-                    </text>
-                    <text x="10" y="48" fill="#FAF3E6" fontFamily="monospace" fontSize={playedNotesCount === 0 ? "17" : "21"} fontWeight="700">
-                      {playedNotesCount === 0 ? "♪ 待奏" : `♪ ${latestNote.note}`}
-                    </text>
-                    <text x="10" y="67" fill="#D4BE98" fontFamily="monospace" fontSize="10" fontWeight="600">
-                      {playedNotesCount === 0 ? "发条上弦蓄力中" : `${latestNote.freqHz.toFixed(0)} Hz · ${latestNote.motif}`}
-                    </text>
-                    <line x1="10" y1="79" x2="110" y2="79" stroke="#5A4632" strokeWidth="0.8" />
-                    <text x="10" y="100" fill="#C89B54" fontFamily="PingFang SC, monospace" fontSize="9.8" fontWeight="600">
-                      {playedNotesCount === 0
-                        ? `首拍：♪ ${NOTES[0].note} (${NOTES[0].beatSec.toFixed(2)}s)`
-                        : upcomingNote
-                          ? `下一拍：♪ ${upcomingNote.note} (${upcomingNote.beatSec.toFixed(2)}s)`
-                          : `曲终 · 下轮 ♪ ${NOTES[0].note}`}
-                    </text>
-                  </g>
-
-                  {(selectedHotspot === "musicbox" || hoveredHotspot === "musicbox") && (
-                    <path
-                      d="M 518 382 L 518 370 L 532 370 M 804 370 L 818 370 L 818 382 M 518 476 L 518 490 L 532 490 M 804 490 L 818 490 L 818 476"
-                      fill="none"
-                      stroke="#E5C27D"
-                      strokeOpacity={selectedHotspot === "musicbox" ? 1 : 0.45}
-                      strokeWidth={selectedHotspot === "musicbox" ? "1.6" : "1.1"}
-                      className={selectedHotspot === "musicbox" ? "hotspot-pulse" : undefined}
-                    />
-                  )}
-                </g>
-
-                {/* HOTSPOT 4: True 3D Sculpted Rotating & Dynamically Lit Origami Crane + Telescopic Brass Pedestal */}
-                <g
-                  data-hotspot="crane"
-                  data-crane-wing-deg={craneWingDeg.toFixed(2)}
-                  data-crane-neck-deg={craneNeckDeg.toFixed(2)}
-                  data-crane-yaw-rad={craneYawRad.toFixed(3)}
-                  className={focusClass("crane")}
-                  style={{ cursor: "pointer" }}
-                  onMouseEnter={() => setHoveredHotspot("crane")}
-                  onMouseLeave={() => setHoveredHotspot(null)}
-                  onClick={() => selectHotspot("crane")}
-                  filter="url(#partShadow)"
-                >
-                  <rect x="342" y="114" width="276" height="206" fill="transparent" />
-
-                  {/* Elliptical Cast Shadow onto Velvet 3/4 Turntable */}
-                  <ellipse cx="480" cy="311" rx="46" ry="7.5" fill="#000000" opacity="0.48" />
-
-                  {/* Fluted 3D Telescopic Brass Pedestal Column + Turned Collars */}
-                  <rect x="469" y={258 - pedestalLift} width="22" height={53 + pedestalLift} rx="4" fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="0.9" />
-                  <ellipse cx="480" cy={262 - pedestalLift} rx="13" ry="3.6" fill="url(#brassBarrelWallGrad)" stroke="#FEF3C7" strokeWidth="0.7" />
-                  <line x1="476" y1={262 - pedestalLift} x2="476" y2="310" stroke="#78350F" strokeWidth="1.2" opacity="0.6" />
-                  <line x1="484" y1={262 - pedestalLift} x2="484" y2="310" stroke="#FEF9C3" strokeWidth="1.2" opacity="0.55" />
-                  <ellipse cx="480" cy={262 - pedestalLift} rx="32" ry="7.8" fill="url(#brassMetalGrad)" stroke="#FEF3C7" strokeWidth="1.1" />
-
-                  {/* Articulated 3D Steel Push-Rods Reaching to Left & Right Crane Wing Shoulders */}
-                  <line
-                    x1="472"
-                    y1={266 - pedestalLift}
-                    x2={crane3D.shoulderLeft.x}
-                    y2={crane3D.shoulderLeft.y}
-                    stroke="#CBD5E1"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1="488"
-                    y1={266 - pedestalLift}
-                    x2={crane3D.shoulderRight.x}
-                    y2={crane3D.shoulderRight.y}
-                    stroke="#94A3B8"
-                    strokeWidth="2.1"
-                    strokeLinecap="round"
-                  />
-
-                  {/* Depth-Sorted & Light-Shaded 3D Origami Facets */}
-                  {crane3D.faces.map((f) => (
-                    <polygon
-                      key={f.key}
-                      data-crane-face={f.key}
-                      points={f.points}
-                      fill={f.fill}
-                      fillOpacity={f.fillOpacity ?? 1}
-                      stroke={f.stroke}
-                      strokeWidth={f.strokeWidth}
-                      strokeLinejoin="round"
-                    />
-                  ))}
-
-                  {/* 3D Foreshortened Chest Escapement Medallion (visible on near breast flank) */}
-                  {crane3D.chestAnchor.cosFacing > 0.25 && (
-                    <g transform={`translate(${crane3D.chestAnchor.x.toFixed(1)}, ${crane3D.chestAnchor.y.toFixed(1)}) scale(${Math.max(0.35, crane3D.chestAnchor.cosFacing).toFixed(2)}, 1)`}>
-                      <circle cx="0" cy="0" r="10.2" fill="#1F2E28" stroke="#C89B54" strokeWidth="1.2" />
-                      <g transform={`rotate(${gear32Angle * 1.4})`}>
-                        <path d={microCraneGearPath} fill="url(#brassMetalGrad)" fillRule="evenodd" />
-                      </g>
-                      <RubyChaton x={0} y={0} r={2.1} />
+                      {/* Glowing payload amino-acid sphere on top of incoming tRNA */}
+                      <circle cx="0" cy="-70" r="10.5" fill={activeCodon.color} stroke="#FAF3E6" strokeWidth="1.6" />
+                      <circle cx="-3" cy="-73" r="3" fill="#FFFFFF" opacity="0.7" />
+                      <text x="0" y="-66.8" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize="8" fontWeight="700">
+                        {activeCodon.aa || "AA"}
+                      </text>
                     </g>
                   )}
 
-                  {/* Crane Ruby Eye Accent */}
-                  <circle cx={crane3D.headEyeAnchor.x} cy={crane3D.headEyeAnchor.y} r="2.2" fill="#BE123C" stroke="#FAF6EE" strokeWidth="0.4" />
-
-                  {(selectedHotspot === "crane" || hoveredHotspot === "crane") && (
-                    <path
-                      d="M 366 148 L 366 132 L 384 132 M 576 132 L 594 132 L 594 148 M 366 274 L 366 290 L 384 290 M 576 290 L 594 290 L 594 274"
-                      fill="none"
-                      stroke="#E5C27D"
-                      strokeOpacity={selectedHotspot === "crane" ? 1 : 0.45}
-                      strokeWidth={selectedHotspot === "crane" ? "1.6" : "1.1"}
-                      className={selectedHotspot === "crane" ? "hotspot-pulse" : undefined}
-                    />
-                  )}
-                </g>
-
-                {/* Front Crystal Bell Cloche Specular Rim, Brass Finial & Rising Resonance Dust Motes */}
-                <g pointerEvents="none">
-                  <path
-                    d="M 294 294 L 294 186 C 294 114, 364 92, 424 87"
-                    fill="none"
-                    stroke="#FAF5EB"
-                    strokeOpacity="0.34"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-                  <ellipse cx="480" cy="76" rx="16" ry="5.5" fill="url(#brassMetalGrad)" />
-                  <circle cx="480" cy="63" r="9.5" fill="url(#brassMetalGrad)" stroke="#F3E2BA" strokeWidth="1.2" />
-                  <circle cx="477" cy="60" r="2.5" fill="#FFFFFF" opacity="0.68" />
-                  {[
-                    [358, 240, 1.4], [394, 162, 1.1], [438, 128, 1.3],
-                    [524, 134, 1.2], [566, 178, 1.5], [604, 246, 1.2],
-                  ].map(([mx, my, mr], idx) => (
-                    <circle
-                      key={`mote-${idx}`}
-                      cx={mx + Math.sin(timeSec * 1.6 + idx) * 4}
-                      cy={my - progress * (10 + idx * 3)}
-                      r={mr}
-                      fill="#F3E2BA"
-                      opacity={currentStage.id === "HarmonicBloom" ? 0.54 : 0.2}
-                    />
-                  ))}
-                </g>
-
-                {/* Cutaway Layer 1 (Optional): Acoustic Resonance Ripples */}
-                {showAcoustic && (
-                  <g id="layer-acoustic" data-svg-layer="acoustic" pointerEvents="none">
-                    {activePluckedNotes.map((n) => {
-                      const dt = timeSec - n.beatSec;
-                      const px = 543 + n.tineIndex * 11.4;
-                      const py = 415 + n.tineIndex * 0.85;
-                      const waveR = 10 + dt * 56;
-                      const fade = Math.max(0.18, 1 - dt * 2.1);
-                      return (
-                        <g key={`wave-${n.id}`} opacity={fade}>
-                          <circle cx={px} cy={py} r={waveR} fill="none" stroke="#E5C27D" strokeWidth="1.8" />
-                          <circle cx={px} cy={py} r={waveR * 0.55} fill="none" stroke="#D4BE98" strokeWidth="1.2" />
-                          <path
-                            d={`M ${px} ${py - 8} Q ${px - 45} ${py - 120} 480 ${230 - pedestalLift}`}
-                            fill="none"
-                            stroke="#E5C27D"
-                            strokeDasharray="4 4"
-                            strokeWidth="1.4"
-                            opacity="0.65"
-                          />
-                          <text x={px - 10} y={294 - dt * 42} fill="#F3E2BA" fontFamily="monospace" fontSize="12" fontWeight="700">
-                            ♪ {n.note}
-                          </text>
-                        </g>
-                      );
-                    })}
-                    {currentStage.id === "HarmonicBloom" && (
-                      <circle
-                        cx="480"
-                        cy={224 - pedestalLift}
-                        r={104 + Math.sin(timeSec * 8) * 5}
-                        fill="none"
+                  {/* Depth-Sorted 3D Polypeptide Helix Sprouting Through 60S Exit Tunnel */}
+                  <g data-polypeptide-chain="true">
+                    {peptide3D.bonds.map((b) => (
+                      <line
+                        key={b.key}
+                        x1={b.x1.toFixed(1)}
+                        y1={b.y1.toFixed(1)}
+                        x2={b.x2.toFixed(1)}
+                        y2={b.y2.toFixed(1)}
                         stroke="#E5C27D"
-                        strokeDasharray="6 5"
-                        strokeWidth="1.5"
-                        opacity="0.55"
+                        strokeWidth={b.width.toFixed(2)}
+                        strokeOpacity={b.opacity.toFixed(2)}
+                        strokeLinecap="round"
                       />
-                    )}
+                    ))}
+                    {peptide3D.nodesSorted.map((node) => (
+                      <g key={node.index} data-aa-node={node.index} transform={`translate(${node.sx.toFixed(1)}, ${node.sy.toFixed(1)})`}>
+                        <circle cx="2" cy="3" r={node.radius.toFixed(1)} fill="#000000" opacity="0.4" />
+                        <circle cx="0" cy="0" r={node.radius.toFixed(1)} fill={node.color} stroke="#FAF6EE" strokeWidth="1.4" />
+                        <circle
+                          cx={(-node.radius * 0.32).toFixed(1)}
+                          cy={(-node.radius * 0.32).toFixed(1)}
+                          r={(node.radius * 0.28).toFixed(1)}
+                          fill="#FFFFFF"
+                          opacity="0.72"
+                        />
+                        <text y="3.2" textAnchor="middle" fill="#FFFFFF" fontFamily="monospace" fontSize={(node.radius * 0.72).toFixed(1)} fontWeight="700">
+                          {node.aa}
+                        </text>
+                      </g>
+                    ))}
                   </g>
-                )}
 
-                {/* Cutaway Layer 2 (Optional): Torque Force-Flow Vectors */}
-                {showTorque && (
-                  <g id="layer-torque" data-svg-layer="torque" pointerEvents="none">
-                    <path d="M 308 406 A 46 40 0 0 1 376 402" fill="none" stroke="#E5C27D" strokeWidth="2.2" />
-                    <polygon points="374,397 382,404 372,407" fill="#E5C27D" />
-                    <path d="M 418 422 A 20 17 0 0 0 385 408" fill="none" stroke="#D97757" strokeWidth="2" />
-                    <polygon points="387,403 381,411 391,413" fill="#D97757" />
-                    <line x1="504" y1="312" x2="504" y2={266 - pedestalLift} stroke="#DFC086" strokeWidth="2" strokeDasharray="5 3" />
-                    <polygon points={`499,${270 - pedestalLift} 504,${258 - pedestalLift} 509,${270 - pedestalLift}`} fill="#DFC086" />
-                    <text x="518" y="302" fill="#E5C27D" fontFamily="monospace" fontSize="9.5" fontWeight="700">
-                      TORQUE LIFT
+                  {(selectedHotspot === "trna" || hoveredHotspot === "trna") && (
+                    <path
+                      d="M 412 108 L 412 84 L 434 84 M 632 84 L 654 84 L 654 108 M 412 288 L 412 312 L 434 312 M 632 312 L 654 312 L 654 288"
+                      fill="none"
+                      stroke="#E5C27D"
+                      strokeOpacity={selectedHotspot === "trna" ? 1 : 0.45}
+                      strokeWidth={selectedHotspot === "trna" ? "1.6" : "1.1"}
+                      className={selectedHotspot === "trna" ? "hotspot-pulse" : undefined}
+                    />
+                  )}
+                </g>
+
+                {/* HOTSPOT 4: ATP Energy Fuel Conduit + Sculptural eRF1 Release Scissor Complex */}
+                <g
+                  data-hotspot="atp"
+                  className={focusClass("atp")}
+                  style={{ cursor: "pointer" }}
+                  onMouseEnter={() => setHoveredHotspot("atp")}
+                  onMouseLeave={() => setHoveredHotspot(null)}
+                  onClick={() => selectHotspot("atp")}
+                >
+                  <rect x="722" y="182" width="128" height="142" fill="transparent" />
+
+                  {/* Soft ATP/GTP Fuel Arc & Glowing Energy Particles Flowing into Catalysis Center */}
+                  <path d="M 812 286 Q 748 214, 650 248" fill="none" stroke="#F59E0B" strokeOpacity="0.28" strokeDasharray="5 5" strokeWidth="1.8" />
+                  {[0, 1, 2].map((i) => {
+                    const phase = ((timeSec * 0.48 + i / 3) % 1);
+                    const u = 1 - phase;
+                    const qx = u * u * 812 + 2 * u * phase * 748 + phase * phase * 650;
+                    const qy = u * u * 286 + 2 * u * phase * 214 + phase * phase * 248;
+                    return (
+                      <g key={`atp-${i}`} opacity={0.45 + 0.5 * Math.sin(phase * Math.PI)}>
+                        <circle cx={qx.toFixed(1)} cy={qy.toFixed(1)} r="8.5" fill="#F59E0B" fillOpacity="0.26" />
+                        <circle cx={qx.toFixed(1)} cy={qy.toFixed(1)} r="4.5" fill="#FDE68A" stroke="#D97706" strokeWidth="1" />
+                      </g>
+                    );
+                  })}
+                  <g transform="translate(808, 286)">
+                    <circle cx="0" cy="0" r="18" fill="#78350F" stroke="#FBBF24" strokeWidth="1.6" />
+                    <text x="0" y="3.5" textAnchor="middle" fill="#FEF3C7" fontFamily="monospace" fontSize="10.5" fontWeight="700">
+                      ATP
                     </text>
                   </g>
-                )}
+
+                  {/* eRF1 Release Scissor Factor Docking at Stop Codon UGA during Termination */}
+                  {erf1Presence > 0.02 && (
+                    <g
+                      data-erf1-active="true"
+                      transform={`translate(${(630 - erf1Presence * 66).toFixed(1)}, ${(204 + erf1Presence * 64).toFixed(1)})`}
+                      opacity={erf1Presence}
+                      filter="url(#bioDepthShadow)"
+                    >
+                      <polygon points="0,-24 22,-4 14,18 -14,18 -22,-4" fill="url(#goldScissorGrad)" stroke="#FEF9C3" strokeWidth="1.5" />
+                      {/* Articulated molecular scissor blades */}
+                      <g transform={`translate(-4, 16) rotate(${erf1BladeOpenDeg.toFixed(1)})`}>
+                        <polygon points="0,0 -6,22 4,18" fill="#FEF08A" stroke="#9A3412" strokeWidth="1" />
+                      </g>
+                      <g transform={`translate(4, 16) rotate(${(-erf1BladeOpenDeg).toFixed(1)})`}>
+                        <polygon points="0,0 6,22 -4,18" fill="#FEF08A" stroke="#9A3412" strokeWidth="1" />
+                      </g>
+                      <text x="0" y="2.5" textAnchor="middle" fill="#291509" fontFamily="monospace" fontSize="10" fontWeight="800">
+                        eRF1
+                      </text>
+                    </g>
+                  )}
+
+                  {(selectedHotspot === "atp" || hoveredHotspot === "atp") && (
+                    <path
+                      d="M 624 202 L 624 182 L 644 182 M 818 182 L 838 182 L 838 202 M 624 316 L 624 336 L 644 336 M 818 336 L 838 336 L 838 316"
+                      fill="none"
+                      stroke="#E5C27D"
+                      strokeOpacity={selectedHotspot === "atp" ? 1 : 0.45}
+                      strokeWidth={selectedHotspot === "atp" ? "1.6" : "1.1"}
+                      className={selectedHotspot === "atp" ? "hotspot-pulse" : undefined}
+                    />
+                  )}
+                </g>
               </svg>
             </div>
 
-            {/* Single Clean Architectural Ledger Strip */}
-            <div className="ledger-bar" aria-label="实时运行指标">
+            {/* Clean Architectural Ledger Strip */}
+            <div className="ledger-bar" aria-label="实时合成进展">
               <div className="ledger-cell">
                 <div className="ledger-label">时间进度</div>
                 <div data-testid="hud-time" className="ledger-val tabular-nums">
@@ -1520,32 +861,32 @@ export function App() {
                 </div>
               </div>
               <div className="ledger-cell">
-                <div className="ledger-label">当前乐章 · {currentStage.labelZh}</div>
+                <div className="ledger-label">当前步骤 · {currentStage.labelZh}</div>
                 <div data-testid="hud-stage" className="ledger-val">
                   {currentStage.id}
                 </div>
               </div>
               <div className="ledger-cell">
-                <div className="ledger-label">已奏音符</div>
-                <div data-testid="hud-notes" className="ledger-val tabular-nums">
-                  {playedNotesCount} / {NOTES.length}
+                <div className="ledger-label">已组装氨基酸</div>
+                <div data-testid="hud-peptides" className="ledger-val tabular-nums">
+                  {aminoAcidsCount} / 8
                 </div>
               </div>
               <div className="ledger-cell">
-                <div className="ledger-label">纸鹤翼角</div>
+                <div className="ledger-label">合成进度</div>
                 <div data-testid="hud-progress" className="ledger-val tabular-nums">
-                  {craneWingDeg.toFixed(0)}°
+                  {Math.round(progress * 100)}%
                 </div>
               </div>
               <div className="ledger-cell">
-                <div className="ledger-label">透视图层</div>
-                <div data-testid="hud-layers" className="ledger-val tabular-nums">
-                  {visibleLayersCount} / 3
+                <div className="ledger-label">当前密码子</div>
+                <div data-testid="hud-codon" className="ledger-val tabular-nums">
+                  {activeCodon.code} · {activeCodon.aa || "终止"}
                 </div>
               </div>
             </div>
 
-            {/* Clean Timeline Playback Bar & 5 Stage Tabs */}
+            {/* Playback & 5 Plain-Language Stage Bookmarks */}
             <div className="controls-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -1616,24 +957,15 @@ export function App() {
             </div>
           </div>
 
-          {/* Right Column: Unified Editorial Monograph Sheet */}
-          <aside className="monograph-sheet" aria-label="机械构造图鉴与说明">
+          {/* Right Column: Pure Plain-Language Biology Monograph Sheet (Zero Engineering Jargon) */}
+          <aside className="monograph-sheet" aria-label="细胞机制科普说明">
             <div className="sheet-section" data-testid="hotspot-inspector">
               <div className="section-heading-row">
-                <span className="section-kicker">机芯构造解说</span>
-                <button
-                  type="button"
-                  data-testid="hotspot-stage-sync-btn"
-                  className={`btn ${syncHotspotStage ? "active" : ""}`}
-                  style={{ fontSize: 11, padding: "3px 8px" }}
-                  onClick={() => setSyncHotspotStage((v) => !v)}
-                >
-                  {syncHotspotStage ? "切热点跳阶段：开" : "锁定当前帧"}
-                </button>
+                <span className="section-kicker">细胞部件科普（点击跳至该幕）</span>
               </div>
 
               <div className="tab-strip">
-                {(["escapement", "gears", "musicbox", "crane"] as const).map((hid) => (
+                {(["ribosome", "mrna", "trna", "atp"] as const).map((hid) => (
                   <button
                     key={hid}
                     type="button"
@@ -1641,14 +973,14 @@ export function App() {
                     className={`tab-btn ${selectedHotspot === hid ? "active" : ""}`}
                     onClick={() => selectHotspot(hid)}
                   >
-                    {hid === "escapement" ? "发条擒纵" : hid === "gears" ? "咬合齿轮" : hid === "musicbox" ? "音筒钢梳" : "机械纸鹤"}
+                    {hid === "ribosome" ? "核糖体" : hid === "mrna" ? "mRNA 带" : hid === "trna" ? "tRNA 搬运" : "能量与剪刀"}
                   </button>
                 ))}
               </div>
 
               <div style={{ borderLeft: `3px solid ${info.color}`, paddingLeft: 12 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
-                  <HotspotMiniDiagram hotspot={selectedHotspot} gearAngle={gear48Angle} wingDeg={craneWingDeg} />
+                  <HotspotMiniDiagram hotspot={selectedHotspot} armDeg={trnaSwingDeg} aaCount={aminoAcidsCount} />
                   <div>
                     <h2 data-testid="inspector-title" style={{ margin: "0 0 2px", fontFamily: "var(--serif)", fontSize: 16.5, color: "var(--ink)" }}>
                       {info.title}
@@ -1673,57 +1005,31 @@ export function App() {
 
             <div className="sheet-section">
               <div className="section-heading-row">
-                <span className="section-kicker">当前联动简述</span>
+                <span className="section-kicker">这一步正在发生什么</span>
                 <span className="tabular-nums" style={{ fontFamily: "var(--mono)", fontSize: 12, fontWeight: 600, color: "var(--brass)" }}>
-                  {playedNotesCount === 0 ? "♪ 待奏" : `♪ ${latestNote.note} · ${Math.round(latestNote.freqHz)} Hz`}
+                  {activeCodon.code} · {activeCodon.aa ? activeCodon.zhName : "eRF1 剪断"}
                 </span>
               </div>
-              <p style={{ margin: "0 0 10px", fontSize: 12.5, lineHeight: 1.6, color: "var(--ink-body)" }}>{stageMeta.story}</p>
-              <div style={{ fontSize: 12, color: "var(--ink-muted)", lineHeight: 1.7 }}>
-                <div>发条盒：{stageMeta.mech.barrel}</div>
-                <div>齿轮组：{stageMeta.mech.gear}</div>
-                <div>机械鹤：{stageMeta.mech.crane}</div>
+              <p style={{ margin: "0 0 12px", fontSize: 12.8, lineHeight: 1.65, color: "var(--ink-body)" }}>{stageMeta.zh}</p>
+              <div className="spec-rows">
+                <div className="spec-row">
+                  <span style={{ color: "var(--ink-muted)" }}>左侧退出槽</span>
+                  <span style={{ fontWeight: 600, color: "var(--ink)" }}>{stageMeta.sites.exit}</span>
+                </div>
+                <div className="spec-row">
+                  <span style={{ color: "var(--ink-muted)" }}>中间装配中心</span>
+                  <span style={{ fontWeight: 600, color: "var(--ink)" }}>{stageMeta.sites.center}</span>
+                </div>
+                <div className="spec-row">
+                  <span style={{ color: "var(--ink-muted)" }}>右侧进位入口</span>
+                  <span style={{ fontWeight: 600, color: "var(--ink)" }}>{stageMeta.sites.entry}</span>
+                </div>
               </div>
               {exportStatus && (
                 <div data-testid="export-svg-status" style={{ marginTop: 10, fontSize: 12, color: "var(--brass)", fontWeight: 600 }}>
                   {exportStatus}
                 </div>
               )}
-            </div>
-
-            <div className="sheet-section">
-              <div className="section-heading-row" style={{ marginBottom: 8 }}>
-                <span className="section-kicker">工程辅助图层（默认隐藏）</span>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <button
-                  type="button"
-                  data-layer-toggle="acoustic"
-                  className={`btn layer-toggle-row ${showAcoustic ? "active" : ""}`}
-                  onClick={() => setShowAcoustic((v) => !v)}
-                >
-                  <span>声学共鸣波纹</span>
-                  <span style={{ fontSize: 11, color: showAcoustic ? "var(--brass)" : "var(--ink-muted)" }}>{showAcoustic ? "已开启" : "关闭"}</span>
-                </button>
-                <button
-                  type="button"
-                  data-layer-toggle="torque"
-                  className={`btn layer-toggle-row ${showTorque ? "active" : ""}`}
-                  onClick={() => setShowTorque((v) => !v)}
-                >
-                  <span>齿轮扭矩方向矢</span>
-                  <span style={{ fontSize: 11, color: showTorque ? "var(--brass)" : "var(--ink-muted)" }}>{showTorque ? "已开启" : "关闭"}</span>
-                </button>
-                <button
-                  type="button"
-                  data-layer-toggle="ruler"
-                  className={`btn layer-toggle-row ${showRuler ? "active" : ""}`}
-                  onClick={() => setShowRuler((v) => !v)}
-                >
-                  <span>分度圆与音轨标尺</span>
-                  <span style={{ fontSize: 11, color: showRuler ? "var(--brass)" : "var(--ink-muted)" }}>{showRuler ? "已开启" : "关闭"}</span>
-                </button>
-              </div>
             </div>
           </aside>
         </section>

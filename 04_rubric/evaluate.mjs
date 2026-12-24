@@ -41,133 +41,130 @@ async function run() {
     results.push({ id, status: pass ? "PASS" : "FAIL", detail });
   };
 
-  const tokParity = sha256(path.join(ROOT, "02_assets/tokens.json")) === sha256(path.join(SOL_DIR, "src/tokens.json"));
-  const scoreParity = sha256(path.join(ROOT, "02_assets/music_score.json")) === sha256(path.join(SOL_DIR, "src/music_score.json"));
-  const svgParity = sha256(path.join(ROOT, "02_assets/diagrams/storyboard.svg")) === sha256(path.join(SOL_DIR, "public/diagrams/storyboard.svg"));
-  record("Q-10", tokParity && scoreParity && svgParity, `tok=${tokParity}, score=${scoreParity}, svg=${svgParity}`);
+  // Q-10 Asset SHA-256 parity check
+  const tokOk = sha256(path.join(ROOT, "02_assets/tokens.json")) === sha256(path.join(SOL_DIR, "src/tokens.json"));
+  const seqOk = sha256(path.join(ROOT, "02_assets/translation_sequence.json")) === sha256(path.join(SOL_DIR, "src/translation_sequence.json"));
+  const svgAssetOk = sha256(path.join(ROOT, "02_assets/diagrams/storyboard.svg")) === sha256(path.join(SOL_DIR, "public/diagrams/storyboard.svg"));
+  record("Q-10", tokOk && seqOk && svgAssetOk, `tok=${tokOk}, seq=${seqOk}, svg=${svgAssetOk}`);
 
+  // Q-09 Typecheck & Vite build
   let buildOk = false;
   try {
     execSync("npm run typecheck && npm run build", { cwd: SOL_DIR, stdio: "pipe" });
-    buildOk = fs.existsSync(path.join(SOL_DIR, "dist/index.html"));
+    buildOk = true;
   } catch (err) {
-    console.error("Q-09 build failed:", err?.message || err);
+    buildOk = false;
+    console.error("Build failed:", String(err));
   }
   record("Q-09", buildOk, `tscAndViteBuildExit0=${buildOk}`);
+  if (!buildOk) throw new Error("Cannot evaluate preview after build failure");
 
-  const previewProc = spawn("npm", ["run", "preview"], {
+  const port = 4388 + Math.floor(Math.random() * 200);
+  const previewProc = spawn("npx", ["vite", "preview", "--port", String(port), "--strictPort"], {
     cwd: SOL_DIR,
     stdio: "ignore",
     detached: true,
   });
+  const baseUrl = `http://127.0.0.1:${port}/`;
 
-  const baseUrl = "http://127.0.0.1:4175";
   let browser;
   try {
     await waitForServer(baseUrl);
-    const launchOpts = fs.existsSync(MAC_CHROME)
-      ? { executablePath: MAC_CHROME, headless: true }
-      : { headless: true };
+    const launchOpts = { headless: true };
+    if (fs.existsSync(MAC_CHROME)) launchOpts.executablePath = MAC_CHROME;
     browser = await chromium.launch(launchOpts);
 
-    const consoleErrors = [];
-    const pageErrors = [];
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
+    const consoleErrors = [];
+    const pageErrors = [];
     page.on("console", (msg) => {
       if (msg.type() === "error") consoleErrors.push(msg.text());
     });
     page.on("pageerror", (err) => pageErrors.push(String(err)));
 
+    await page.goto(baseUrl, { waitUntil: "networkidle" });
     const ssDir = path.join(ROOT, "docs/screenshots");
     fs.mkdirSync(ssDir, { recursive: true });
 
-    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    // V-01: Warm paper alabaster header & zero engineering jargon buttons
+    const bodyText = await page.locator("body").innerText();
+    const noEngineeringJargon = !bodyText.includes("锁定当前帧") && !bodyText.includes("工程辅助图层");
+    const hdrBg = await page.locator("header.header-bar").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const btnCount = await page.locator("header.header-bar .btn").count();
+    record("V-01", hdrBg.includes("250, 247, 241") && noEngineeringJargon && btnCount === 4, `headerBg=${hdrBg}, plainUI=${noEngineeringJargon}, hdrBtns=${btnCount}`);
+
+    // V-10 desktop overflow
     const deskMetrics = await page.evaluate(() => ({
       scrollW: document.documentElement.scrollWidth,
       innerW: window.innerWidth,
-      headerBg: getComputedStyle(document.querySelector("header.header-bar")).backgroundColor,
     }));
-    record("V-01", deskMetrics.headerBg.includes("250, 247, 241"), `headerBg=${deskMetrics.headerBg}`);
     record("V-10", deskMetrics.scrollW <= deskMetrics.innerW, `scrollW=${deskMetrics.scrollW}/${deskMetrics.innerW}`);
 
-    // Initial 4.0s CombPluck state (Q-02, V-02, V-03, V-04, V-05, V-08, V-09, V-12)
+    // Initial 4.0s visual & quantitative audit (V-02, V-03, V-04, V-05, V-08, V-09, V-12, Q-02)
     const hudTime = await page.getByTestId("hud-time").textContent();
     const hudStage = await page.getByTestId("hud-stage").textContent();
-    const hudNotes = await page.getByTestId("hud-notes").textContent();
-    const hudWing = await page.getByTestId("hud-progress").textContent();
-    const hudLayers = await page.getByTestId("hud-layers").textContent();
-    const hasHotspotPulse = (await page.locator("#main-luminabox-svg .hotspot-pulse").count()) >= 1;
-    const combTineCount = await page.locator("[data-comb-tine]").count();
-    const dimCountInit = await page.locator("#main-luminabox-svg [data-hotspot].spotlight-dim").count();
-    await page.getByTestId("spotlight-toggle-btn").click();
-    const dimCountSpotlight = await page.locator("#main-luminabox-svg [data-hotspot].spotlight-dim").count();
-    await page.getByTestId("spotlight-toggle-btn").click();
-    const focusCalloutInit = await page.locator("[data-svg-focus-callout]").textContent();
+    const hudPeptides = await page.getByTestId("hud-peptides").textContent();
+    const hudProg = await page.getByTestId("hud-progress").textContent();
+    const hudCodon = await page.getByTestId("hud-codon").textContent();
 
-    await page.evaluate(() => {
-      document.querySelectorAll("#main-luminabox-svg text").forEach((t) => {
-        t.setAttribute("data-prev-vis", t.style.visibility || "");
-        t.style.visibility = "hidden";
-      });
-    });
-    const stageBgB64 = (await page.locator("#main-luminabox-svg").screenshot()).toString("base64");
-    await page.evaluate(() => {
-      document.querySelectorAll("#main-luminabox-svg text").forEach((t) => {
-        t.style.visibility = t.getAttribute("data-prev-vis") || "";
-        t.removeAttribute("data-prev-vis");
-      });
-    });
+    const initNodes4s = await page.locator("#main-biosynth-svg [data-aa-node]").count();
+    const hasPulse = (await page.locator("#main-biosynth-svg .hotspot-pulse").count()) >= 1;
+    const dimInit = await page.locator("#main-biosynth-svg .spotlight-dim").count();
+    await page.getByTestId("spotlight-toggle-btn").click();
+    const dimOn = await page.locator("#main-biosynth-svg .spotlight-dim").count();
+    await page.getByTestId("spotlight-toggle-btn").click();
+    const dimOff = await page.locator("#main-biosynth-svg .spotlight-dim").count();
+    const calloutInit = await page.locator("[data-svg-focus-callout]").textContent();
 
+    // Pixel-level 4-region contrast check (V-12 >= 4.5:1)
+    const stageShotBuf = await page.locator("#main-biosynth-svg").screenshot({ type: "png" });
+    const stageBgB64 = stageShotBuf.toString("base64");
     const contrastStats = await page.evaluate(async (bgB64) => {
-      const parseRgb = (str) => (str.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-      const lum = ([r, g, b]) => {
-        const s = [r, g, b].map((c) => {
-          const v = c / 255;
-          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
+      const parseRgb = (s) => {
+        const m = (s || "").match(/\d+(?:\.\d+)?/g) || [0, 0, 0, 1];
+        return [Number(m[0]), Number(m[1]), Number(m[2]), m.length >= 4 ? Number(m[3]) : 1];
       };
-      const ratioRgb = (rgb1, rgb2) => {
-        const l1 = lum(rgb1);
-        const l2 = lum(rgb2);
+      const lum = ([r, g, b]) =>
+        [r, g, b]
+          .map((c) => {
+            const x = c / 255;
+            return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+          })
+          .reduce((acc, v, i) => acc + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratioRgb = (a, b) => {
+        const l1 = lum(a);
+        const l2 = lum(b);
         return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
       };
       const ratio = (fg, bg) => ratioRgb(parseRgb(fg), parseRgb(bg));
-      const compositeBg = (fgRgba, baseRgb) => {
-        const nums = fgRgba.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 1];
-        const a = nums.length >= 4 ? nums[3] : 1;
-        return [
-          Math.round(nums[0] * a + baseRgb[0] * (1 - a)),
-          Math.round(nums[1] * a + baseRgb[1] * (1 - a)),
-          Math.round(nums[2] * a + baseRgb[2] * (1 - a)),
-        ];
-      };
 
+      const svgEl = document.getElementById("main-biosynth-svg");
+      const clone = svgEl.cloneNode(true);
+      clone.querySelectorAll("text").forEach((t) => t.remove());
+      const bgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
       const img = new Image();
-      img.src = `data:image/png;base64,${bgB64}`;
-      await new Promise((res, rej) => {
-        img.onload = res;
-        img.onerror = rej;
+      img.src = bgUrl;
+      await img.decode().catch(async () => {
+        img.src = "data:image/png;base64," + bgB64;
+        await img.decode();
       });
       const canvas = document.createElement("canvas");
-      canvas.width = img.width;
-      canvas.height = img.height;
+      canvas.width = img.width || 960;
+      canvas.height = img.height || 540;
       const ctx = canvas.getContext("2d");
       ctx.drawImage(img, 0, 0);
-
-      const svgEl = document.getElementById("main-luminabox-svg");
       const svgRect = svgEl.getBoundingClientRect();
-      const scaleX = img.width / svgRect.width;
-      const scaleY = img.height / svgRect.height;
+      const scaleX = canvas.width / svgRect.width;
+      const scaleY = canvas.height / svgRect.height;
       const worstContrastForText = (el) => {
         if (!el) return 0;
         const r = el.getBoundingClientRect();
-        const fgRgb = parseRgb(getComputedStyle(el).fill || "rgb(243,236,224)");
+        const fgRgb = parseRgb(getComputedStyle(el).fill || "rgb(250,243,230)");
         const x0 = Math.max(0, Math.floor((r.left - svgRect.left) * scaleX));
         const y0 = Math.max(0, Math.floor((r.top - svgRect.top) * scaleY));
-        const w = Math.max(1, Math.min(img.width - x0, Math.ceil(r.width * scaleX)));
-        const h = Math.max(1, Math.min(img.height - y0, Math.ceil(r.height * scaleY)));
+        const w = Math.max(1, Math.min(canvas.width - x0, Math.ceil(r.width * scaleX)));
+        const h = Math.max(1, Math.min(canvas.height - y0, Math.ceil(r.height * scaleY)));
         const data = ctx.getImageData(x0, y0, w, h).data;
         let worst = 21;
         for (let i = 0; i < data.length; i += 4) {
@@ -181,47 +178,30 @@ async function run() {
       const body = getComputedStyle(document.body);
       const inspCard = document.querySelector('[data-testid="hotspot-inspector"]');
       const inspP = inspCard?.querySelector("p");
-      const inspBg = inspCard ? compositeBg(getComputedStyle(inspCard).backgroundColor, [250, 247, 241]) : [250, 247, 241];
-      const inspRoleContrast = inspP ? ratio(getComputedStyle(inspP).color, `rgb(${inspBg.join(",")})`) : 0;
-      const stageStory = document.querySelector('#main-luminabox-svg [data-svg-story-caption]');
-      const stageCallout = document.querySelector('#main-luminabox-svg [data-svg-focus-callout]');
+      const inspContrast = inspP ? ratio(getComputedStyle(inspP).color, "rgb(250,247,241)") : 0;
+      const stageStory = document.querySelector('#main-biosynth-svg [data-svg-story-caption]');
+      const stageCallout = document.querySelector('#main-biosynth-svg [data-svg-focus-callout]');
       const stageTextContrast = Math.min(worstContrastForText(stageStory), worstContrastForText(stageCallout));
       return {
         hdrContrast: ratio(hdr.color, hdr.backgroundColor),
         bodyContrast: ratio(body.color, body.backgroundColor),
-        inspRoleContrast,
+        inspContrast,
         stageTextContrast,
       };
     }, stageBgB64);
 
-    const inspBorderInit = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
-    const hasMiniSvg = (await page.getByTestId("inspector-mini-svg").count()) === 1;
-    const liveChipsInit = await page.locator('[data-testid="inspector-live-metrics"] > div').count();
-
     const noSvgOverlap = await page.evaluate(() => {
-      const svg = document.getElementById("main-luminabox-svg");
+      const svg = document.getElementById("main-biosynth-svg");
       if (!svg) return false;
-      const texts = Array.from(svg.querySelectorAll("text"));
-      const bay1 = texts.find((t) => (t.textContent || "").includes("1. 发条盒"))?.getBoundingClientRect();
-      const bay2 = texts.find((t) => (t.textContent || "").includes("2. 48T:16T:32T"))?.getBoundingClientRect();
-      const bay3 = texts.find((t) => (t.textContent || "").includes("3. 乐谱滚筒"))?.getBoundingClientRect();
+      const story = svg.querySelector("[data-svg-story-caption]")?.getBoundingClientRect();
       const focus = svg.querySelector("[data-svg-focus-callout]")?.getBoundingClientRect();
-      const crane = svg.querySelector('[data-hotspot="crane"]')?.getBoundingClientRect();
+      const rib = svg.querySelector('[data-hotspot="ribosome"]')?.getBoundingClientRect();
       const hits = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      return Boolean(
-        bay1 &&
-          bay2 &&
-          bay3 &&
-          focus &&
-          crane &&
-          !hits(bay1, bay2) &&
-          !hits(bay2, bay3) &&
-          !hits(focus, crane) &&
-          crane.top > 38,
-      );
+      return Boolean(story && focus && rib && !hits(story, focus) && rib.top > 38);
     });
 
-    const craneSmoothStats = await page.evaluate(() => {
+    // V-04: Full-timeline finite biological attribute & C1 boundary smoothness check
+    const bioSmooth = await page.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
       let attrsValid = true;
@@ -229,80 +209,53 @@ async function run() {
         setter.call(el, String(v));
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
-        const crane = document.querySelector('[data-hotspot="crane"]');
-        if (!crane || !crane.hasAttribute("data-crane-wing-deg") || !crane.hasAttribute("data-crane-neck-deg")) {
+        const trna = document.querySelector('[data-hotspot="trna"]');
+        if (!trna || !trna.hasAttribute("data-trna-swing-deg") || !trna.hasAttribute("data-sub-gap")) {
           attrsValid = false;
-          return { wing: NaN, neck: NaN };
+          return { deg: NaN, gap: NaN };
         }
-        const wing = Number(crane.getAttribute("data-crane-wing-deg"));
-        const neck = Number(crane.getAttribute("data-crane-neck-deg"));
-        if (!Number.isFinite(wing) || !Number.isFinite(neck)) attrsValid = false;
-        return { wing, neck };
+        const deg = Number(trna.getAttribute("data-trna-swing-deg"));
+        const gap = Number(trna.getAttribute("data-sub-gap"));
+        if (!Number.isFinite(deg) || !Number.isFinite(gap)) attrsValid = false;
+        return { deg, gap };
       };
-      const boundaries = [1.4, 3.0, 5.2, 6.8];
-      let maxStepDelta = 0;
-      let maxVelJump = 0;
+      const boundaries = [1.5, 3.2, 5.0, 6.6];
+      let maxStep = 0;
       for (const b of boundaries) {
         const sL = sampleAt(Number((b - 0.1).toFixed(1)));
         const sM = sampleAt(b);
         const sR = sampleAt(Number((b + 0.1).toFixed(1)));
-        maxStepDelta = Math.max(
-          maxStepDelta,
-          Math.abs(sM.wing - sL.wing),
-          Math.abs(sR.wing - sM.wing),
-          Math.abs(sM.neck - sL.neck),
-          Math.abs(sR.neck - sM.neck),
-        );
-        const vWingL = (sM.wing - sL.wing) / 0.1;
-        const vWingR = (sR.wing - sM.wing) / 0.1;
-        const vNeckL = (sM.neck - sL.neck) / 0.1;
-        const vNeckR = (sR.neck - sM.neck) / 0.1;
-        maxVelJump = Math.max(maxVelJump, Math.abs(vWingR - vWingL), Math.abs(vNeckR - vNeckL));
+        maxStep = Math.max(maxStep, Math.abs(sM.deg - sL.deg), Math.abs(sR.deg - sM.deg));
       }
-      // Verify full-timeline dynamic motion span (prevents constant/zero-fallback passes)
-      const allWings = [];
-      const allNecks = [];
+      const swings = [];
+      const gaps = [];
       for (let t = 0; t <= 8.0 + 1e-6; t += 0.4) {
         const s = sampleAt(Number(t.toFixed(1)));
-        allWings.push(s.wing);
-        allNecks.push(s.neck);
+        swings.push(s.deg);
+        gaps.push(s.gap);
       }
-      const wingSpan = Math.max(...allWings) - Math.min(...allWings);
-      const neckSpan = Math.max(...allNecks) - Math.min(...allNecks);
+      const swingSpan = Math.max(...swings) - Math.min(...swings);
+      const gapSpan = Math.max(...gaps) - Math.min(...gaps);
       sampleAt(4.0);
-      return { attrsValid, maxStepDelta, maxVelJump, wingSpan, neckSpan };
-    });
-    const is3DSceneOk = await page.evaluate(() => {
-      const cab = Boolean(document.querySelector('#main-luminabox-svg [data-3d-cabinet="true"]'));
-      const facets = document.querySelectorAll('#main-luminabox-svg [data-crane-face]').length;
-      return { cab, facets };
+      return { attrsValid, maxStep, swingSpan, gapSpan };
     });
 
-    record("V-02", Boolean(hudTime && hudLayers && hudWing), `${hudTime}/${hudWing}/${hudLayers}`);
-    record("V-03", (await page.locator("#main-luminabox-svg").count()) === 1 && noSvgOverlap && is3DSceneOk.cab && is3DSceneOk.facets >= 18, `svgPresent=true, noLabelOverlap=${noSvgOverlap}, cab3D=${is3DSceneOk.cab}, craneFacets=${is3DSceneOk.facets}`);
-    const v04Ok =
-      combTineCount === 12 &&
-      craneSmoothStats.attrsValid &&
-      craneSmoothStats.wingSpan >= 20 &&
-      craneSmoothStats.neckSpan >= 15 &&
-      craneSmoothStats.maxStepDelta <= 6.5 &&
-      craneSmoothStats.maxVelJump <= 85;
-    record("V-04", v04Ok, `combTines=${combTineCount}, attrsValid=${craneSmoothStats.attrsValid}, span=${craneSmoothStats.wingSpan.toFixed(1)}/${craneSmoothStats.neckSpan.toFixed(1)}, maxStep=${craneSmoothStats.maxStepDelta.toFixed(2)}deg, maxVelJump=${craneSmoothStats.maxVelJump.toFixed(1)}deg/s`);
-    record("V-05", hasHotspotPulse && dimCountInit === 0 && dimCountSpotlight === 3 && Boolean(focusCalloutInit?.includes("音筒钢梳")), `pulse=${hasHotspotPulse}, calmInit=${dimCountInit}, spotlightDim=${dimCountSpotlight}, callout=${focusCalloutInit}`);
-    record("V-08", inspBorderInit.includes("154, 91, 37") && hasMiniSvg && liveChipsInit === 3, `border=${inspBorderInit}, miniSvg=${hasMiniSvg}, specRows=${liveChipsInit}`);
+    const inspBorderInit = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
+    const hasMiniSvg = (await page.getByTestId("inspector-mini-svg").count()) === 1;
+    const liveRowsInit = await page.locator('[data-testid="inspector-live-metrics"] > div').count();
+
+    record("V-02", Boolean(hudTime && hudPeptides && hudProg && hudCodon), `${hudTime}/${hudPeptides}/${hudProg}/${hudCodon}`);
+    record("V-03", (await page.locator("#main-biosynth-svg").count()) === 1 && noSvgOverlap && initNodes4s >= 3, `svgPresent=true, noOverlap=${noSvgOverlap}, nodes4s=${initNodes4s}`);
+    record("V-04", bioSmooth.attrsValid && bioSmooth.swingSpan >= 20 && bioSmooth.gapSpan >= 18 && bioSmooth.maxStep <= 5.5, `attrsValid=${bioSmooth.attrsValid}, swingSpan=${bioSmooth.swingSpan.toFixed(1)}, gapSpan=${bioSmooth.gapSpan.toFixed(1)}, maxStep=${bioSmooth.maxStep.toFixed(2)}`);
+    record("V-05", hasPulse && dimInit === 0 && dimOn === 3 && dimOff === 0 && Boolean(calloutInit?.includes("核糖体")), `pulse=${hasPulse}, calm=${dimInit}, on=${dimOn}, off=${dimOff}`);
+    record("V-08", inspBorderInit.includes("47, 107, 94") && hasMiniSvg && liveRowsInit === 3, `border=${inspBorderInit}, miniSvg=${hasMiniSvg}, rows=${liveRowsInit}`);
     record("V-09", (await page.locator("[data-stage-bookmark]").count()) === 5, "5 stage bookmarks present");
-    record(
-      "V-12",
-      contrastStats.hdrContrast >= 4.5 &&
-        contrastStats.bodyContrast >= 4.5 &&
-        contrastStats.inspRoleContrast >= 4.5 &&
-        contrastStats.stageTextContrast >= 4.5,
-      `hdr=${contrastStats.hdrContrast}:1, body=${contrastStats.bodyContrast}:1, insp=${contrastStats.inspRoleContrast}:1, stage=${contrastStats.stageTextContrast}:1`,
-    );
-    record("Q-02", hudStage === "CombPluck" && hudNotes === "7 / 16" && hudLayers === "0 / 3", `${hudStage}/${hudNotes}/${hudLayers}`);
+    record("V-12", contrastStats.hdrContrast >= 4.5 && contrastStats.bodyContrast >= 4.5 && contrastStats.inspContrast >= 4.5 && contrastStats.stageTextContrast >= 4.5, `hdr=${contrastStats.hdrContrast}:1, body=${contrastStats.bodyContrast}:1, insp=${contrastStats.inspContrast}:1, stage=${contrastStats.stageTextContrast}:1`);
+    record("Q-02", hudStage === "PeptideBond" && hudPeptides === "4 / 8" && hudProg === "50%", `${hudStage}/${hudPeptides}/${hudProg}`);
+
     await page.screenshot({ path: path.join(ssDir, "01_svg_stage_4s.png"), fullPage: false });
 
-    // Deterministic Clock: F-01 exact wrap (7.99 + 0.04 -> 0.03), F-02 reset, F-03 2x speed, plus live-play switch check (#1157)
+    // Deterministic Clock: F-01 wrap + Option C visibility auto-pause/resume + F-02 reset + F-03 2x + F-05 Option A + 16ms C1 velocity
     const clockCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const clockPage = await clockCtx.newPage();
     await clockPage.clock.install({ time: 1000000 });
@@ -322,55 +275,6 @@ async function run() {
     await clockCtx.close();
 
     const wrapCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await wrapCtx.addInitScript(() => {
-      const chimes = [];
-      const oscTracker = { activeOscCount: 0, stopCalls: 0 };
-      window.__audioChimes = chimes;
-      window.__oscTracker = oscTracker;
-      const OrigAC = window.AudioContext || window.webkitAudioContext;
-      if (!OrigAC) return;
-      window.AudioContext = class extends OrigAC {
-        createOscillator() {
-          const osc = super.createOscillator();
-          const origStart = osc.start.bind(osc);
-          const origStop = osc.stop.bind(osc);
-          let isLive = false;
-          osc.start = (when) => {
-            if (!isLive) {
-              isLive = true;
-              oscTracker.activeOscCount += 1;
-            }
-            return origStart(when);
-          };
-          osc.stop = (when) => {
-            if (isLive) {
-              isLive = false;
-              oscTracker.activeOscCount = Math.max(0, oscTracker.activeOscCount - 1);
-              oscTracker.stopCalls += 1;
-            }
-            return origStop(when);
-          };
-          const origSet = osc.frequency.setValueAtTime.bind(osc.frequency);
-          osc.frequency.setValueAtTime = (val, t) => {
-            const svg = document.getElementById("main-luminabox-svg");
-            if (osc.type === "sine") {
-              const entry = {
-                freqHz: Number(val.toFixed(2)),
-                svgTimeSec: svg ? Number(svg.getAttribute("data-time-sec")) : null,
-                domCommittedSec: null,
-              };
-              chimes.push(entry);
-              setTimeout(() => {
-                const s = document.getElementById("main-luminabox-svg");
-                entry.domCommittedSec = s ? Number(s.getAttribute("data-time-sec")) : null;
-              }, 0);
-            }
-            return origSet(val, t);
-          };
-          return osc;
-        }
-      };
-    });
     const wrapPage = await wrapCtx.newPage();
     await wrapPage.clock.install({ time: 1000000 });
     await wrapPage.clock.pauseAt(1000000);
@@ -384,92 +288,60 @@ async function run() {
     });
     await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.clock.fastForward(90);
-    const beforeWrapSvgSec = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
+    const beforeWrap = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec");
     await wrapPage.clock.fastForward(40);
-    const afterWrapSvgSec = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
+    const afterWrap = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec");
     await wrapPage.clock.fastForward(170);
     const timeWrapTxt = await wrapPage.getByTestId("hud-time").textContent();
     await wrapPage.clock.runFor(8400);
     const timeLap1Txt = await wrapPage.getByTestId("hud-time").textContent();
-    await wrapPage.clock.runFor(8300);
-    const timeLap2Txt = await wrapPage.getByTestId("hud-time").textContent();
     await wrapPage.getByTestId("play-pause-btn").click();
     const timeAtPause = await wrapPage.getByTestId("hud-time").textContent();
     await wrapPage.clock.runFor(500);
     const timeAfterPauseWait = await wrapPage.getByTestId("hud-time").textContent();
 
-    await wrapPage.locator('[data-speed-btn="2"]').click();
-    await wrapPage.evaluate(() => {
-      const el = document.getElementById("timeline-scrubber");
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "7.5");
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.runFor(500);
-    const time2xWrapTxt = await wrapPage.getByTestId("hud-time").textContent();
-    await wrapPage.clock.runFor(4500);
-    const time2xMultiLapTxt = await wrapPage.getByTestId("hud-time").textContent();
-
-    const t1 = parseFloat((time1x || "0").split("s")[0]);
-    const t2 = parseFloat((time2x || "0").split("s")[0]);
-    const exactWrapOk = Math.abs(Number(beforeWrapSvgSec) - 7.99) < 0.001 && Math.abs(Number(afterWrapSvgSec) - 0.03) < 0.001;
-    const wrapOk = exactWrapOk && Math.abs(parseFloat((timeWrapTxt || "0").split("s")[0]) - 0.2) <= 0.15;
-    const multiLapOk = Math.abs(parseFloat((timeLap1Txt || "0").split("s")[0]) - 0.6) <= 0.25 && Math.abs(parseFloat((timeLap2Txt || "0").split("s")[0]) - 0.9) <= 0.25;
-    const speed2LapOk = Math.abs(parseFloat((time2xWrapTxt || "0").split("s")[0]) - 0.5) <= 0.15 && Math.abs(parseFloat((time2xMultiLapTxt || "0").split("s")[0]) - 1.5) <= 0.35;
-    const pauseHoldOk = timeAtPause === timeAfterPauseWait;
-
-    // #1220 Option C: Browser tab switch (visibilitychange) auto-pause + audio stop, then auto-resume on return
-    await wrapPage.locator('[data-speed-btn="1"]').click();
-    await wrapPage.evaluate(() => {
-      const el = document.getElementById("timeline-scrubber");
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "3.1");
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.runFor(100); // crosses 3.15s note -> live audio + playing at ~3.19s
-    const visPreSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
-    const visOscBefore = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
+    // Option C visibilitychange test during live playback
+    await wrapPage.getByTestId("play-pause-btn").click(); // resume playing
+    await wrapPage.clock.runFor(200);
+    const visPreSec = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
     await wrapPage.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    const visPausedState = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-playing");
-    const visOscAfterHide = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
+    const visPausedState = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-playing");
     await wrapPage.clock.runFor(500);
-    const visHeldSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    const visHeldSec = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
     await wrapPage.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
       document.dispatchEvent(new Event("visibilitychange"));
       delete document.hidden;
     });
-    const visResumedState = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-playing");
+    const visResumedState = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-playing");
     await wrapPage.clock.runFor(400);
-    const visAfterReturnSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    const visReturnSec = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
     await wrapPage.getByTestId("play-pause-btn").click();
+
     const tabVisibilityOk =
-      visOscBefore > 0 &&
       visPausedState === "false" &&
-      visOscAfterHide === 0 &&
       Math.abs(visHeldSec - visPreSec) < 0.001 &&
       visResumedState === "true" &&
-      Math.abs(visAfterReturnSec - (visHeldSec + 0.4)) <= 0.1;
+      Math.abs(visReturnSec - (visHeldSec + 0.4)) <= 0.12;
 
-    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk && tabVisibilityOk, `1x600ms=${time1x}, before=${beforeWrapSvgSec}->after=${afterWrapSvgSec}(exact=${exactWrapOk}), laps=${timeLap1Txt}->${timeLap2Txt}, pause=${timeAtPause}->${timeAfterPauseWait}, tabAutoPauseResume=${tabVisibilityOk}(osc=${visOscBefore}->${visOscAfterHide},${visPreSec}->hide=${visHeldSec}->ret=${visAfterReturnSec})`);
-    record("F-02", timeAfterReset === "0.0s / 8.0s", `afterReset=${timeAfterReset}`);
-    record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15 && speed2LapOk, `2x600ms=${time2x}, 2xWrap=${time2xWrapTxt}, 2xMulti=${time2xMultiLapTxt}`);
+    const exactWrapOk = Math.abs(Number(beforeWrap) - 7.99) < 0.001 && Math.abs(Number(afterWrap) - 0.03) < 0.001;
+    const wrapOk = exactWrapOk && Math.abs(parseFloat((timeWrapTxt || "0").split("s")[0]) - 0.2) <= 0.15;
+    const multiLapOk = Math.abs(parseFloat((timeLap1Txt || "0").split("s")[0]) - 0.6) <= 0.25;
+    const pauseHoldOk = timeAtPause === timeAfterPauseWait;
+    const t1 = parseFloat((time1x || "0").split("s")[0]);
+    const t2 = parseFloat((time2x || "0").split("s")[0]);
 
-    // #1220 Option A In-Page Switching Check:
-    // Clicking stage bookmark or hotspot during playback stops old playback & pauses cleanly at target stage start,
-    // holds at target time, and clicking Play resumes smoothly from that target point!
-    await wrapPage.locator('[data-speed-btn="1"]').click();
-    // Fine 16ms boundary C1 angular-velocity continuity probe right across all 4 stage boundaries (#1223)
+    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk && tabVisibilityOk, `1x=${time1x}, exactWrap=${exactWrapOk}, tabAuto=${tabVisibilityOk}`);
+    record("F-02", timeAfterReset === "0.0s / 8.0s", `reset=${timeAfterReset}`);
+    record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15, `2x600ms=${time2x}`);
+
+    // 16ms boundary C1 velocity probe across all 4 biological stage boundaries (1.5 / 3.2 / 5.0 / 6.6)
     let microC1Ok = true;
     let maxMicroVelJump = 0;
-    for (const b of [1.4, 3.0, 5.2, 6.8]) {
+    for (const b of [1.5, 3.2, 5.0, 6.6]) {
       await wrapPage.evaluate((startSec) => {
         const el = document.getElementById("timeline-scrubber");
         const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
@@ -478,15 +350,14 @@ async function run() {
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }, Number((b - 0.1).toFixed(1)));
       await wrapPage.getByTestId("play-pause-btn").click();
-      await wrapPage.clock.runFor(84); // lands right before boundary (b - 0.016s)
+      await wrapPage.clock.runFor(84);
       const readSample = () =>
         wrapPage.evaluate(() => {
-          const svg = document.getElementById("main-luminabox-svg");
-          const crane = document.querySelector('[data-hotspot="crane"]');
+          const svg = document.getElementById("main-biosynth-svg");
+          const trna = document.querySelector('[data-hotspot="trna"]');
           return {
             t: Number(svg?.getAttribute("data-time-sec")),
-            wing: Number(crane?.getAttribute("data-crane-wing-deg")),
-            neck: Number(crane?.getAttribute("data-crane-neck-deg")),
+            deg: Number(trna?.getAttribute("data-trna-swing-deg")),
           };
         });
       const pL = await readSample();
@@ -500,32 +371,31 @@ async function run() {
       if (!Number.isFinite(dt1) || !Number.isFinite(dt2) || dt1 <= 0 || dt2 <= 0) {
         microC1Ok = false;
       } else {
-        const vJumpW = Math.abs((pR.wing - pM.wing) / dt2 - (pM.wing - pL.wing) / dt1);
-        const vJumpN = Math.abs((pR.neck - pM.neck) / dt2 - (pM.neck - pL.neck) / dt1);
-        maxMicroVelJump = Math.max(maxMicroVelJump, vJumpW, vJumpN);
-        if (Math.abs(pM.wing - pL.wing) > 2.5 || Math.abs(pR.wing - pM.wing) > 2.5 || vJumpW > 30 || vJumpN > 20) {
+        const vJump = Math.abs((pR.deg - pM.deg) / dt2 - (pM.deg - pL.deg) / dt1);
+        maxMicroVelJump = Math.max(maxMicroVelJump, vJump);
+        if (Math.abs(pM.deg - pL.deg) > 2.5 || Math.abs(pR.deg - pM.deg) > 2.5 || vJump > 25) {
           microC1Ok = false;
         }
       }
     }
 
+    // Option A live switch check + Option A+C stay-paused check
     await wrapPage.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "1.2");
+      setter.call(el, "0.6");
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await wrapPage.getByTestId("play-pause-btn").click(); // playing = true
+    await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.clock.runFor(100);
-    const stagePreSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
-    await wrapPage.locator('[data-stage-bookmark="HarmonicBloom"]').click();
-    const stageAt0 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
-    const stageBtnAfterBookmark = await wrapPage.getByTestId("play-pause-btn").textContent();
+    await wrapPage.locator('[data-stage-bookmark="Termination"]').click();
+    const stageAt0 = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
+    const stageBtnAfter = await wrapPage.getByTestId("play-pause-btn").textContent();
     await wrapPage.clock.runFor(500);
-    const stageAtPaused500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    const stagePaused500 = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
 
-    // #1223 Combined Option A + C check: if paused by Option A jump, hiding & returning tab MUST stay paused at 5.20s!
+    // Tab hide & return after Option A pause MUST keep paused at 6.60s!
     await wrapPage.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
       document.dispatchEvent(new Event("visibilitychange"));
@@ -534,102 +404,33 @@ async function run() {
       delete document.hidden;
     });
     await wrapPage.clock.runFor(400);
-    const playingAfterPausedTabReturn = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-playing");
-    const secAfterPausedTabReturn = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
-
-    await wrapPage.getByTestId("play-pause-btn").click(); // manual resume from HarmonicBloom 5.20s
+    const pausedAfterTabReturn = await wrapPage.locator("#main-biosynth-svg").getAttribute("data-playing");
+    await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.clock.runFor(500);
-    const stageAt500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    const stageResumed500 = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
 
-    // Still playing! Now click hotspot gears (1.4s) -> stops old playback & pauses at 1.40s, then Play resumes -> 1.90s
-    const hsPreSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
-    await wrapPage.locator('[data-hotspot-btn="gears"]').click();
-    const hsAt0 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    // Click organ hotspot while playing -> Option A stop & pause at target 1.50s, then Play resumes -> 2.00s
+    await wrapPage.locator('[data-hotspot-btn="trna"]').click();
+    const hsAt0 = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
     const hsBtnAfter = await wrapPage.getByTestId("play-pause-btn").textContent();
+    await wrapPage.clock.runFor(400);
+    const hsPaused400 = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
+    await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.clock.runFor(500);
-    const hsAtPaused500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
-    await wrapPage.getByTestId("play-pause-btn").click(); // manual resume from gears 1.40s
-    await wrapPage.clock.runFor(500);
-    const hsAt500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
-    await wrapPage.getByTestId("play-pause-btn").click(); // pause
-
-    // #1178 + #1220 Audio-Visual Beat Crossing Sync Audit (Option A):
-    // Case 1: Playing at 1.2s -> click HarmonicBloom (5.20s): immediately stops & pauses (0 chimes while paused),
-    //         then Play +300ms to 5.50s fires 5.30s C6 (1046.5Hz) ONCE.
-    // Case 2: Playing at 7.52s (active oscillators) -> click WindUp (0.00s): immediately stops active oscillators (0), pauses at 0.00s,
-    //         then Play 1350ms to 1.35s fires ZERO stale chimes.
-    await wrapPage.evaluate(() => {
-      window.__audioChimes.length = 0;
-      const el = document.getElementById("timeline-scrubber");
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "1.2");
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.runFor(80);
-    await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
-    await wrapPage.locator('[data-stage-bookmark="HarmonicBloom"]').click();
-    const chimesImmediateAt520 = await wrapPage.evaluate(() => window.__audioChimes.length);
-    await wrapPage.clock.runFor(200); // stays paused cleanly at 5.20s
-    await wrapPage.getByTestId("play-pause-btn").click(); // resume from 5.20s
-    await wrapPage.clock.runFor(300);
-    const chimesBloom = await wrapPage.evaluate(() => [...window.__audioChimes]);
-    const bloomSyncOk =
-      chimesImmediateAt520 === 0 &&
-      chimesBloom.length === 1 &&
-      Math.abs(chimesBloom[0].freqHz - 1046.5) < 0.1 &&
-      chimesBloom[0].domCommittedSec >= 5.3 &&
-      chimesBloom[0].domCommittedSec <= 5.36;
-
-    // Case 2: 7.52s -> WindUp (0.00s) -> stays paused with 0 active oscillators -> Play 1.35s (zero stale chimes)
-    await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.evaluate(() => {
-      const el = document.getElementById("timeline-scrubber");
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "7.3");
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.runFor(220); // crosses 7.45s C6 so active oscillators are live
-    const activeOscBeforeJump = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
-    await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
-    await wrapPage.locator('[data-stage-bookmark="WindUp"]').click();
-    const activeOscAfterZeroJump = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
-    await wrapPage.getByTestId("play-pause-btn").click(); // resume from 0.00s
-    await wrapPage.clock.runFor(1350);
-    const chimesAfterZeroJump = await wrapPage.evaluate(() => [...window.__audioChimes]);
-    const zeroJumpClean = activeOscBeforeJump > 0 && activeOscAfterZeroJump === 0 && chimesAfterZeroJump.length === 0;
+    const hsResumed500 = Number(await wrapPage.locator("#main-biosynth-svg").getAttribute("data-time-sec"));
     await wrapPage.getByTestId("play-pause-btn").click();
 
-    // Case 3: Mute -> Unmute must trigger ZERO extra chimes (no replay of latestNote on unmute)
-    await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
-    await wrapPage.getByTestId("audio-toggle-btn").click(); // mute
-    await wrapPage.getByTestId("audio-toggle-btn").click(); // unmute
-    const chimesOnUnmute = await wrapPage.evaluate(() => window.__audioChimes.length);
-    console.log("AUDIO_SYNC_1178:", JSON.stringify({
-      chimesImmediateAt520,
-      chimesBloom,
-      activeOscBeforeJump,
-      activeOscAfterZeroJump,
-      chimesAfterZeroJump,
-      chimesOnUnmute,
-      bloomSyncOk,
-      zeroJumpClean,
-    }));
-
-    // Stage interval boundaries + inverse gear ratio check (F-05, F-14, Q-03, Q-04)
+    // Stage interval boundaries check on main page
     const boundaryCases = [
-      [1.3, "WindUp"],
-      [1.4, "GearCascade"],
-      [2.9, "GearCascade"],
-      [3.0, "CombPluck"],
-      [5.1, "CombPluck"],
-      [5.2, "HarmonicBloom"],
-      [6.7, "HarmonicBloom"],
-      [6.8, "Cadence"],
-      [8.0, "Cadence"],
+      [1.4, "Initiation"],
+      [1.5, "Docking"],
+      [3.1, "Docking"],
+      [3.2, "PeptideBond"],
+      [4.9, "PeptideBond"],
+      [5.0, "Translocation"],
+      [6.5, "Translocation"],
+      [6.6, "Termination"],
+      [8.0, "Termination"],
     ];
     let boundariesOk = true;
     for (const [sec, exp] of boundaryCases) {
@@ -644,55 +445,49 @@ async function run() {
       if (act !== exp) boundariesOk = false;
     }
 
-    await page.locator('[data-stage-bookmark="WindUp"]').click();
-    const windStage = await page.getByTestId("hud-stage").textContent();
-    const windNotes = await page.getByTestId("hud-notes").textContent();
-    const plaqueWindText = await page.getByTestId("score-roll-plaque").textContent();
-    const g48Wind = await page.locator('[data-gear="48T"]').getAttribute("transform");
+    const liveSwitchBookmarkOk =
+      Math.abs(stageAt0 - 6.6) <= 0.05 &&
+      stageBtnAfter === "播放动画" &&
+      Math.abs(stagePaused500 - 6.6) <= 0.01 &&
+      pausedAfterTabReturn === "false" &&
+      Math.abs(stageResumed500 - 7.1) <= 0.15;
 
-    await page.locator('[data-stage-bookmark="Cadence"]').click();
-    const cadStage = await page.getByTestId("hud-stage").textContent();
-    const cadNotes = await page.getByTestId("hud-notes").textContent();
-    const g48Cad = await page.locator('[data-gear="48T"]').getAttribute("transform");
-    const g16Cad = await page.locator('[data-gear="16T"]').getAttribute("transform");
-    const g32Cad = await page.locator('[data-gear="32T"]').getAttribute("transform");
-
-    const parseDeg = (tr) => Number((tr || "").match(/rotate\((-?[0-9.]+)/)?.[1] || 0);
-    const a48W = parseDeg(g48Wind);
-    const a48C = parseDeg(g48Cad);
-    const a16C = parseDeg(g16Cad);
-    const a32C = parseDeg(g32Cad);
-    const gearRatioOk =
-      a48C > a48W &&
-      Math.abs(a16C - (-a48C * 3 + 11.25)) < 0.05 &&
-      Math.abs(a32C - a48C * 1.5) < 0.05;
-
-    const liveBookmarkOk =
-      Math.abs(stagePreSec - 1.3) < 0.15 &&
-      Math.abs(stageAt0 - 5.2) <= 0.05 &&
-      Math.abs(stageAtPaused500 - 5.2) <= 0.01 &&
-      playingAfterPausedTabReturn === "false" &&
-      Math.abs(secAfterPausedTabReturn - 5.2) <= 0.01 &&
-      stageBtnAfterBookmark === "播放动画" &&
-      Math.abs(stageAt500 - 5.7) <= 0.15;
-
-    const liveHotspotOk =
-      Math.abs(hsPreSec - 5.7) <= 0.15 &&
-      Math.abs(hsAt0 - 1.4) <= 0.05 &&
-      Math.abs(hsAtPaused500 - 1.4) <= 0.01 &&
+    const liveHotspotSwitchOk =
+      Math.abs(hsAt0 - 1.5) <= 0.05 &&
       hsBtnAfter === "播放动画" &&
-      Math.abs(hsAt500 - 1.9) <= 0.15;
+      Math.abs(hsPaused400 - 1.5) <= 0.01 &&
+      Math.abs(hsResumed500 - 2.0) <= 0.15;
 
-    record("F-05", windStage === "WindUp" && cadStage === "Cadence" && boundariesOk && liveBookmarkOk && microC1Ok, `${windStage}->${cadStage}, boundariesOk=${boundariesOk}, liveSwitch=${stagePreSec}->${stageAt0}->${stageAt500}(play=${liveBookmarkOk}), microC1=${microC1Ok}(${maxMicroVelJump.toFixed(1)}deg/s)`);
-    record("Q-03", windStage === "WindUp" && windNotes === "0 / 16", `${windStage}/${windNotes}`);
-    record("Q-04", cadStage === "Cadence" && cadNotes === "14 / 16", `${cadStage}/${cadNotes}`);
-    record("F-14", gearRatioOk, `48T:${a48W.toFixed(1)}->${a48C.toFixed(1)}, 16T:${a16C.toFixed(1)}, 32T:${a32C.toFixed(1)}`);
+    record("F-05", boundariesOk && liveSwitchBookmarkOk && microC1Ok, `boundaries=${boundariesOk}, optA=${liveSwitchBookmarkOk}, microC1=${microC1Ok}(${maxMicroVelJump.toFixed(1)}deg/s)`);
 
-    // Switch to HarmonicBloom (6.0s) via crane hotspot click for screenshot 02
-    await page.locator('#main-luminabox-svg [data-hotspot="crane"]').click();
-    await page.screenshot({ path: path.join(ssDir, "02_harmonic_bloom.png"), fullPage: false });
+    // Quantitative stage checkpoints & DOM node counts (Q-03..Q-06, V-07, F-08, F-09, F-14)
+    await page.locator('[data-stage-bookmark="Initiation"]').click(); // 0.0s
+    const initStage = await page.getByTestId("hud-stage").textContent();
+    const initPept = await page.getByTestId("hud-peptides").textContent();
+    const initCodon = await page.getByTestId("hud-codon").textContent();
+    const nodes0s = await page.locator("#main-biosynth-svg [data-aa-node]").count();
+    const gap0s = Number(await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').getAttribute("data-subunit-gap"));
 
-    // Max 8.0s + live comb pluck check at 3.15s (F-04, F-13, Q-05)
+    await page.locator('[data-stage-bookmark="PeptideBond"]').click(); // 3.2s -> scrub 4.0s
+    await page.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "4");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const nodes4s = await page.locator("#main-biosynth-svg [data-aa-node]").count();
+    const gap4s = Number(await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').getAttribute("data-subunit-gap"));
+
+    await page.locator('[data-stage-bookmark="Translocation"]').click(); // 5.0s
+    const transStage = await page.getByTestId("hud-stage").textContent();
+    const transPept = await page.getByTestId("hud-peptides").textContent();
+    const transProg = await page.getByTestId("hud-progress").textContent();
+
+    await page.locator('[data-stage-bookmark="Termination"]').click(); // 6.6s -> check eRF1 active & screenshot 02
+    const erf1Count = await page.locator('#main-biosynth-svg [data-erf1-active="true"]').count();
+    await page.screenshot({ path: path.join(ssDir, "02_termination_release.png"), fullPage: false });
+
     await page.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
@@ -700,113 +495,45 @@ async function run() {
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    const maxNotes = await page.getByTestId("hud-notes").textContent();
-    const maxTimeAttr = await page.locator("#main-luminabox-svg").getAttribute("data-time-sec");
-    const plaqueEndText = await page.getByTestId("score-roll-plaque").textContent();
-    await page.locator('[data-hotspot-btn="musicbox"]').click(); // jumps to 4.0s
-    await page.locator('#main-luminabox-svg [data-hotspot="escapement"]').click();
-    const escStage = await page.getByTestId("hud-stage").textContent();
-    const escBorder = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
-    await page.locator('#main-luminabox-svg [data-hotspot="gears"]').click();
-    const gearsStage = await page.getByTestId("hud-stage").textContent();
-    await page.locator('#main-luminabox-svg [data-hotspot="crane"]').click();
-    const craneStage = await page.getByTestId("hud-stage").textContent();
-    await page.locator('[data-hotspot-btn="musicbox"]').click();
-    const mbStage = await page.getByTestId("hud-stage").textContent();
-    const calloutMb = await page.locator("[data-svg-focus-callout]").textContent();
+    const maxTimeAttr = await page.locator("#main-biosynth-svg").getAttribute("data-time-sec");
+    const maxPept = await page.getByTestId("hud-peptides").textContent();
+    const maxProg = await page.getByTestId("hud-progress").textContent();
+    const maxCodon = await page.getByTestId("hud-codon").textContent();
+    const nodes8s = await page.locator("#main-biosynth-svg [data-aa-node]").count();
+    const gap8s = Number(await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').getAttribute("data-subunit-gap"));
 
-    // Check 3.15s active comb tine (#4 A5) physical deflection
-    await wrapPage.evaluate(() => {
-      const el = document.getElementById("timeline-scrubber");
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "3.1");
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.fastForward(50);
-    await wrapPage.getByTestId("play-pause-btn").click();
-    const tineDeflectingAt315 = await wrapPage.locator('[data-comb-tine="4"][data-active-tine="true"]').evaluate((el) => {
-      const d = el.getAttribute("d") || "";
-      return !d.endsWith(".00 417.4") && d.includes("Q ");
-    });
-
-    // Check exact 1.54 -> 1.55s & 7.44 -> 7.45s plaque boundary transitions + final-note removal of "下一拍"
-    await wrapPage.evaluate(() => {
-      const el = document.getElementById("timeline-scrubber");
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "1.5");
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.fastForward(40);
-    const p154 = await wrapPage.getByTestId("score-roll-plaque").textContent();
-    const t154 = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
-    await wrapPage.clock.fastForward(16);
-    const p155 = await wrapPage.getByTestId("score-roll-plaque").textContent();
-    const t155 = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
-    await wrapPage.getByTestId("play-pause-btn").click();
-
-    await wrapPage.evaluate(() => {
-      const el = document.getElementById("timeline-scrubber");
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "7.4");
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await wrapPage.getByTestId("play-pause-btn").click();
-    await wrapPage.clock.fastForward(40);
-    const p744 = await wrapPage.getByTestId("score-roll-plaque").textContent();
-    const t744 = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
-    await wrapPage.clock.fastForward(16);
-    const p745 = await wrapPage.getByTestId("score-roll-plaque").textContent();
-    const t745 = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
-    await wrapPage.getByTestId("play-pause-btn").click();
-
-    const plaqueExactStepOk = Boolean(
-      p154?.includes("待奏") &&
-        p154?.includes("首拍") &&
-        p155?.includes("♪ C5") &&
-        p155?.includes("下一拍") &&
-        p744?.includes("♪ E6") &&
-        p744?.includes("下一拍") &&
-        p745?.includes("♪ C6") &&
-        p745?.includes("曲终") &&
-        !p745?.includes("下一拍"),
-    );
-
+    record("Q-03", initStage === "Initiation" && initPept === "0 / 8" && Boolean(initCodon?.includes("AUG")), `${initStage}/${initPept}/${initCodon}`);
+    record("Q-04", transStage === "Translocation" && transPept === "6 / 8" && transProg === "63%", `${transStage}/${transPept}/${transProg}`);
     record("F-04", maxTimeAttr === "8.00", `maxTime=${maxTimeAttr}`);
-    const plaqueBoundsOk = Boolean(plaqueWindText?.includes("待奏") && plaqueWindText?.includes("首拍") && plaqueEndText?.includes("曲终") && !plaqueEndText?.includes("下一拍"));
-    record("F-13", windNotes === "0 / 16" && maxNotes === "16 / 16" && tineDeflectingAt315 && plaqueBoundsOk && plaqueExactStepOk, `wind=${windNotes}, max=${maxNotes}, tine4BentAt3.15=${tineDeflectingAt315}, plaqueExactStepOk=${plaqueExactStepOk}(${t154}->${t155},${t744}->${t745})`);
-    record("Q-05", maxNotes === "16 / 16" && maxTimeAttr === "8.00", `notes=${maxNotes}, time=${maxTimeAttr}`);
-    record("F-06", escStage === "WindUp" && gearsStage === "GearCascade" && mbStage === "CombPluck" && craneStage === "HarmonicBloom" && liveHotspotOk && escBorder.includes("168, 68, 31"), `esc=${escStage}, gears=${gearsStage}, mb=${mbStage}, crane=${craneStage}, liveHotspot=${hsPreSec}->${hsAt0}->${hsAt500}`);
-    record("F-07", Boolean(calloutMb?.includes("音筒钢梳")) && (await page.getByTestId("hotspot-stage-sync-btn").count()) === 1, `callout=${calloutMb}`);
+    record("Q-05", maxPept === "8 / 8" && maxProg === "100%" && Boolean(maxCodon?.includes("UGA")), `${maxPept}/${maxProg}/${maxCodon}`);
+    record("V-07", erf1Count === 1 && nodes8s === 8, `erf1=${erf1Count}, nodes8s=${nodes8s}`);
+    record("F-08", nodes0s === 0 && nodes4s === 4 && nodes8s === 8, `aaNodes=${nodes0s}->${nodes4s}->${nodes8s}`);
+    record("Q-06", nodes0s === 0 && nodes4s === 4 && nodes8s === 8, `exactDomNodes=${nodes0s}/${nodes4s}/${nodes8s}`);
+    record("F-09", gap0s >= 20 && gap4s <= 4 && gap8s >= 20, `subunitGap=${gap0s}->${gap4s}->${gap8s}`);
 
-    // Layer toggles (F-08, F-09, F-10, V-07, Q-06): Overlays start clean OFF (0/3), toggle ON (3/3), toggle OFF (0/3)
-    const layersInitZero = (await page.getByTestId("hud-layers").textContent()) === "0 / 3";
-    await page.locator('[data-layer-toggle="acoustic"]').click();
-    const acOn = (await page.locator('[data-svg-layer="acoustic"]').count()) === 1;
-    await page.locator('[data-layer-toggle="torque"]').click();
-    const tqOn = (await page.locator('[data-svg-layer="torque"]').count()) === 1;
-    await page.locator('[data-layer-toggle="ruler"]').click();
-    const ruOn = (await page.locator('[data-svg-layer="ruler"]').count()) === 1;
-    const layersAllThree = await page.getByTestId("hud-layers").textContent();
-    await page.locator('[data-layer-toggle="acoustic"]').click();
-    await page.locator('[data-layer-toggle="torque"]').click();
-    await page.locator('[data-layer-toggle="ruler"]').click();
-    const acOff = (await page.locator('[data-svg-layer="acoustic"]').count()) === 0;
-    const tqOff = (await page.locator('[data-svg-layer="torque"]').count()) === 0;
-    const ruOff = (await page.locator('[data-svg-layer="ruler"]').count()) === 0;
-    const layersBackZero = await page.getByTestId("hud-layers").textContent();
-    record("F-08", acOn && acOff, `acousticOn=${acOn}, off=${acOff}`);
-    record("F-09", tqOn && tqOff, `torqueOn=${tqOn}, off=${tqOff}`);
-    record("F-10", ruOn && ruOff, `rulerOn=${ruOn}, off=${ruOff}`);
-    record("V-07", acOn && tqOn && ruOn && acOff && tqOff && ruOff, "All 3 SVG <g> layers toggle cleanly");
-    record("Q-06", layersInitZero && layersAllThree === "3 / 3" && layersBackZero === "0 / 3", `layers=${layersInitZero}->${layersAllThree}->${layersBackZero}`);
+    // Direct organ clicks on #main-biosynth-svg + right-tab sync (F-06, F-07, F-13)
+    await page.locator('#main-biosynth-svg [data-hotspot="mrna"]').click();
+    const mrnaStage = await page.getByTestId("hud-stage").textContent();
+    const mrnaBorder = await page.locator('[data-testid="hotspot-inspector"] > div[style*="border-left"]').evaluate((el) => getComputedStyle(el).borderLeftColor);
+    await page.locator('#main-biosynth-svg [data-hotspot="trna"]').click();
+    const trnaStage = await page.getByTestId("hud-stage").textContent();
+    await page.locator('#main-biosynth-svg [data-hotspot="ribosome"]').click();
+    const ribStage = await page.getByTestId("hud-stage").textContent();
+    await page.locator('#main-biosynth-svg [data-hotspot="atp"]').click();
+    const atpStage = await page.getByTestId("hud-stage").textContent();
+    const atpCallout = await page.locator("[data-svg-focus-callout]").textContent();
 
-    // Real SVG XML & JSON exports across 1.36s, 3.15s, 8.00s (F-11, Q-07, V-06, F-12)
-    async function captureAndVerifyExportPair(targetPage, exp) {
+    await page.getByTestId("spotlight-toggle-btn").click();
+    const dimSpotOn = await page.locator("#main-biosynth-svg .spotlight-dim").count();
+    await page.getByTestId("spotlight-toggle-btn").click();
+    const dimSpotOff = await page.locator("#main-biosynth-svg .spotlight-dim").count();
+
+    record("F-06", mrnaStage === "Initiation" && trnaStage === "Docking" && ribStage === "PeptideBond" && atpStage === "Translocation" && liveHotspotSwitchOk && mrnaBorder.includes("37, 99, 235"), `${mrnaStage}/${trnaStage}/${ribStage}/${atpStage}`);
+    record("F-07", Boolean(atpCallout?.includes("ATP")) && atpStage === "Translocation", `callout=${atpCallout}`);
+    record("F-13", dimSpotOn === 3 && dimSpotOff === 0, `spotlight=${dimSpotOn}->${dimSpotOff}`);
+
+    // Real SVG & JSON exports at 1.46s, 4.00s, and 7.40s (F-11, F-12, Q-07, F-14)
+    async function captureExportPair(targetPage, exp) {
       const [svgDl] = await Promise.all([targetPage.waitForEvent("download"), targetPage.getByTestId("export-svg-btn").click()]);
       const svgContent = fs.readFileSync(await svgDl.path(), "utf-8");
       const [specDl] = await Promise.all([targetPage.waitForEvent("download"), targetPage.getByTestId("export-spec-btn").click()]);
@@ -820,11 +547,8 @@ async function run() {
           viewBox: svg.getAttribute("viewBox"),
           dataTimeSec: svg.getAttribute("data-time-sec"),
           dataStage: svg.getAttribute("data-stage"),
-          dataReducedMotion: svg.getAttribute("data-reduced-motion"),
-          hasAcoustic: Boolean(svg.querySelector('[data-svg-layer="acoustic"]')),
-          hasTorque: Boolean(svg.querySelector('[data-svg-layer="torque"]')),
-          hasRuler: Boolean(svg.querySelector('[data-svg-layer="ruler"]')),
-          activeTines: svg.querySelectorAll('[data-active-tine="true"]').length,
+          dataAminoAcids: Number(svg.getAttribute("data-amino-acids")),
+          hasErf1: Boolean(svg.querySelector('[data-erf1-active="true"]')),
         };
       }, svgContent);
       const ok =
@@ -832,100 +556,76 @@ async function run() {
         ast.tagName === "svg" &&
         ast.viewBox === "0 0 960 540" &&
         Buffer.byteLength(svgContent, "utf-8") > 8000 &&
-        svgDl.suggestedFilename() === `luminabox-frame-${exp.timeStr}s.svg` &&
-        specDl.suggestedFilename() === `luminabox-spec-${exp.timeStr}s.json` &&
+        svgDl.suggestedFilename() === `biosynth-frame-${exp.timeStr}s.svg` &&
+        specDl.suggestedFilename() === `biosynth-spec-${exp.timeStr}s.json` &&
         ast.dataTimeSec === exp.timeStr &&
         ast.dataStage === exp.stage &&
-        ast.dataReducedMotion === String(exp.reducedMotion) &&
-        ast.hasAcoustic === exp.layers.acoustic &&
-        ast.hasTorque === exp.layers.torque &&
-        ast.hasRuler === exp.layers.ruler &&
+        ast.dataAminoAcids === exp.aaCount &&
         Math.abs(specJson.timeSec - Number(exp.timeStr)) < 0.001 &&
-        specJson.stage === exp.stage &&
-        specJson.playedNotesCount === exp.notesCount &&
-        specJson.reducedMotion === exp.reducedMotion;
-      return { ok, svgFile: svgDl.suggestedFilename(), ast, specJson };
+        specJson.stage === exp.stage;
+      return { ok, ast, specJson };
     }
 
-    // 1) Boundary 1.36s WindUp
+    // 1.46s boundary via wrapPage 60ms play from 1.4s
     await wrapPage.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "1.3");
+      setter.call(el, "1.4");
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.clock.fastForward(60);
     await wrapPage.getByTestId("play-pause-btn").click();
-    const exp136 = await captureAndVerifyExportPair(wrapPage, {
-      timeStr: "1.36",
-      stage: "WindUp",
-      notesCount: 0,
-      layers: { acoustic: false, torque: false, ruler: false },
-      reducedMotion: false,
-    });
-
-    // 2) Active comb pluck 3.15s CombPluck
-    const exp315 = await (async () => {
-      await wrapPage.evaluate(() => {
-        const el = document.getElementById("timeline-scrubber");
-        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-        setter.call(el, "3.1");
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-      await wrapPage.getByTestId("play-pause-btn").click();
-      await wrapPage.clock.fastForward(50);
-      await wrapPage.getByTestId("play-pause-btn").click();
-      return captureAndVerifyExportPair(wrapPage, {
-        timeStr: "3.15",
-        stage: "CombPluck",
-        notesCount: 5,
-        layers: { acoustic: false, torque: false, ruler: false },
-        reducedMotion: false,
-      });
-    })();
+    const exp146 = await captureExportPair(wrapPage, { timeStr: "1.46", stage: "Initiation", aaCount: 1 });
     await wrapCtx.close();
 
-    // 3) 8.00s + Reduced Motion + torque/ruler ON + Lock Frame + focus crane for screenshot 03
+    // 4.00s active PeptideBond
     await page.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-      setter.call(el, "8");
+      setter.call(el, "4");
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
+    const exp400 = await captureExportPair(page, { timeStr: "4.00", stage: "PeptideBond", aaCount: 4 });
+
+    // 7.40s Termination + ReducedMotion ON + ATP hotspot screenshot 03
+    await page.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "7.4");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const exp740 = await captureExportPair(page, { timeStr: "7.40", stage: "Termination", aaCount: 8 });
+
     await page.getByTestId("reduced-motion-btn").click();
     const redAttr = await page.locator("[data-reduced-motion]").first().getAttribute("data-reduced-motion");
     const playDisabled = await page.getByTestId("play-pause-btn").isDisabled();
-    const audioDefaultOn = (await page.getByTestId("audio-toggle-btn").textContent())?.includes("开启");
-    record("V-06", redAttr === "true", `data-reduced-motion=${redAttr}`);
-    record(
-      "F-12",
-      redAttr === "true" && playDisabled && Boolean(audioDefaultOn) && bloomSyncOk && zeroJumpClean && chimesOnUnmute === 0,
-      `disabled=${playDisabled}, audioDefaultOn=${audioDefaultOn}, bloomSyncOk=${bloomSyncOk}, zeroJumpClean=${zeroJumpClean}, chimesOnUnmute=${chimesOnUnmute}`,
-    );
+    await page.getByTestId("spotlight-toggle-btn").click();
+    await page.screenshot({ path: path.join(ssDir, "03_atp_reduced_motion.png"), fullPage: false });
 
-    await page.locator('[data-layer-toggle="torque"]').click();
-    await page.locator('[data-layer-toggle="ruler"]').click();
-    const exp800 = await captureAndVerifyExportPair(page, {
-      timeStr: "8.00",
-      stage: "Cadence",
-      notesCount: 16,
-      layers: { acoustic: false, torque: true, ruler: true },
-      reducedMotion: true,
-    });
-    await page.locator('[data-layer-toggle="torque"]').click();
-    await page.locator('[data-layer-toggle="ruler"]').click();
-    await page.getByTestId("hotspot-stage-sync-btn").click();
-    await page.locator('[data-hotspot-btn="crane"]').click();
-    await page.screenshot({ path: path.join(ssDir, "03_crane_locked_8s.png"), fullPage: false });
+    const codonContractOk =
+      exp146.specJson.activeCodon.kind === "amino_acid" &&
+      exp146.specJson.activeCodon.releaseFactor === null &&
+      exp740.specJson.activeCodon.code === "UGA" &&
+      exp740.specJson.activeCodon.kind === "stop_codon" &&
+      exp740.specJson.activeCodon.aa === null &&
+      exp740.specJson.activeCodon.releaseFactor === "eRF1";
 
-    record("F-11", exp136.ok && exp315.ok && exp800.ok, `1.36=${exp136.ok}, 3.15=${exp315.ok}, 8.00=${exp800.ok}`);
-    record("Q-07", exp136.ok && exp315.ok && exp800.ok && exp315.ast.activeTines >= 1, `1.36=${exp136.ast.dataStage}, 3.15_tines=${exp315.ast.activeTines}, 8.00_acoustic=${exp800.ast.hasAcoustic}`);
+    const mrnaMonotonicOk =
+      exp146.specJson.kinematics.mrnaSlidePx > exp400.specJson.kinematics.mrnaSlidePx &&
+      exp400.specJson.kinematics.mrnaSlidePx > exp740.specJson.kinematics.mrnaSlidePx;
 
-    // Mobile 390x844 sticky & scroll-back 5-button check
+    record("V-06", redAttr === "true", `reducedMotion=${redAttr}`);
+    record("F-10", redAttr === "true" && playDisabled, `disabled=${playDisabled}`);
+    record("F-11", exp146.ok && exp400.ok && exp740.ok, `1.46=${exp146.ok}, 4.00=${exp400.ok}, 7.40=${exp740.ok}`);
+    record("F-12", codonContractOk, `1.46=${exp146.specJson.activeCodon.code}/${exp146.specJson.activeCodon.aa}, 7.40=${exp740.specJson.activeCodon.code}->${exp740.specJson.activeCodon.releaseFactor}`);
+    record("F-14", mrnaMonotonicOk, `slide=${exp146.specJson.kinematics.mrnaSlidePx}->${exp400.specJson.kinematics.mrnaSlidePx}->${exp740.specJson.kinematics.mrnaSlidePx}`);
+    record("Q-07", exp146.ok && exp400.ok && exp740.ok && exp740.ast.hasErf1, `7.40_hasErf1=${exp740.ast.hasErf1}`);
+
+    // Mobile 390x844 sticky & scroll check (V-11, Q-08)
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobPage = await mobCtx.newPage();
     mobPage.on("console", (msg) => {
@@ -935,20 +635,20 @@ async function run() {
     await mobPage.goto(baseUrl, { waitUntil: "networkidle" });
     await mobPage.screenshot({ path: path.join(ssDir, "04_mobile_390.png"), fullPage: false });
     await mobPage.evaluate(() => window.scrollTo(0, 280));
-    await mobPage.locator('[data-hotspot-btn="gears"]').click();
+    await mobPage.locator('[data-hotspot-btn="trna"]').click();
     const mobMetrics = await mobPage.evaluate(() => {
       const svgBox = document.querySelector(".svg-stage-card")?.getBoundingClientRect();
       return {
         scrollW: document.documentElement.scrollWidth,
         innerW: window.innerWidth,
         stickyTop: svgBox ? Math.round(svgBox.top) : -1,
-        selectedAttr: document.getElementById("main-luminabox-svg")?.getAttribute("data-selected-hotspot"),
+        selectedAttr: document.getElementById("main-biosynth-svg")?.getAttribute("data-selected-hotspot"),
       };
     });
-    await mobPage.screenshot({ path: path.join(ssDir, "05_mobile_sticky_gears.png"), fullPage: false });
+    await mobPage.screenshot({ path: path.join(ssDir, "05_mobile_sticky_trna.png"), fullPage: false });
     await mobCtx.close();
 
-    record("V-11", mobMetrics.scrollW <= mobMetrics.innerW && mobMetrics.stickyTop >= 0 && mobMetrics.stickyTop <= 30 && mobMetrics.selectedAttr === "gears", `mobScrollW=${mobMetrics.scrollW}/${mobMetrics.innerW}, stickyTop=${mobMetrics.stickyTop}, hotspot=${mobMetrics.selectedAttr}`);
+    record("V-11", mobMetrics.scrollW <= mobMetrics.innerW && mobMetrics.stickyTop >= 0 && mobMetrics.stickyTop <= 30 && mobMetrics.selectedAttr === "trna", `mobScrollW=${mobMetrics.scrollW}/${mobMetrics.innerW}, stickyTop=${mobMetrics.stickyTop}, hotspot=${mobMetrics.selectedAttr}`);
     record("Q-08", deskMetrics.scrollW <= deskMetrics.innerW && mobMetrics.scrollW <= mobMetrics.innerW, `desk=${deskMetrics.scrollW}, mob=${mobMetrics.scrollW}`);
     record("Q-01", consoleErrors.length === 0 && pageErrors.length === 0, `consoleErr=${consoleErrors.length}, pageErr=${pageErrors.length}`);
 
@@ -956,7 +656,7 @@ async function run() {
     console.log(
       JSON.stringify(
         {
-          benchmark: "S-B1-04 Lumina Box Clockwork Music-Box SVG Lab",
+          benchmark: "S-B1-04 BioSynth Helix 3D Ribosome SVG Lab",
           total: results.length,
           passed,
           failed: results.length - passed,

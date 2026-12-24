@@ -1,0 +1,82 @@
+{
+  "organism": "Eukaryotic Cytosolic 80S (60S + 40S)",
+  "codingCodons": [
+    { "code": "AUG", "kind": "amino_acid", "aa": "Met", "zhName": "甲硫氨酸 (起点)", "massDa": 149.2, "releaseFactor": null, "color": "#D97706" },
+    { "code": "GCU", "kind": "amino_acid", "aa": "Ala", "zhName": "丙氨酸", "massDa": 89.1, "releaseFactor": null, "color": "#0284C7" },
+    { "code": "UAC", "kind": "amino_acid", "aa": "Tyr", "zhName": "酪氨酸", "massDa": 181.2, "releaseFactor": null, "color": "#DB2777" },
+    { "code": "CGC", "kind": "amino_acid", "aa": "Arg", "zhName": "精氨酸", "massDa": 174.2, "releaseFactor": null, "color": "#7C3AED" },
+    { "code": "AAC", "kind": "amino_acid", "aa": "Asn", "zhName": "天冬酰胺", "massDa": 132.1, "releaseFactor": null, "color": "#0D9488" },
+    { "code": "UGG", "kind": "amino_acid", "aa": "Trp", "zhName": "色氨酸", "massDa": 204.2, "releaseFactor": null, "color": "#059669" },
+    { "code": "GAA", "kind": "amino_acid", "aa": "Glu", "zhName": "谷氨酸", "massDa": 147.1, "releaseFactor": null, "color": "#9333EA" },
+    { "code": "CAG", "kind": "amino_acid", "aa": "Gln", "zhName": "谷氨酰胺", "massDa": 146.1, "releaseFactor": null, "color": "#2563EB" }
+  ],
+  "stopCodon": {
+    "code": "UGA",
+    "kind": "stop_codon",
+    "aa": null,
+    "zhName": "收尾信号 (eRF1 剪刀)",
+    "massDa": null,
+    "releaseFactor": "eRF1",
+    "color": "#EA580C"
+  },
+  "stageDetails": {
+    "Initiation": {
+      "zh": "一、寻找起点：40S 小亚基沿着蓝图带认出起始密码 AUG，首颗氨基酸就位后 60S 大亚基合拢开工。",
+      "sites": { "exit": "空位", "center": "首颗 Met 就位", "entry": "等待配对" }
+    },
+    "Docking": {
+      "zh": "二、搬运进位：三叶草形状的 tRNA 搬运工抓起下一颗氨基酸，从右侧平滑飞入组装槽位。",
+      "sites": { "exit": "空位", "center": "托住已有链", "entry": "新 tRNA 进位" }
+    },
+    "PeptideBond": {
+      "zh": "三、串珠成链：核糖体中心把新氨基酸扣紧连成强韧肽链，蛋白质一节节沿着出口通道向上长出。",
+      "sites": { "exit": "准备退出", "center": "链条交接延长", "entry": "合成反应中" }
+    },
+    "Translocation": {
+      "zh": "四、向前推进：能量分子供能推动蓝图带前进一格，完成任务的搬运工退场，腾出新空位循环组装。",
+      "sites": { "exit": "旧 tRNA 离开", "center": "整串肽链稳居", "entry": "打开新空位" }
+    },
+    "Termination": {
+      "zh": "五、剪断释放：遇到红色停工信号 UGA，释放剪刀 eRF1 就位剪断连接，立体蛋白质链自由飘出。",
+      "sites": { "exit": "槽位清空", "center": "链条释放脱出", "entry": "eRF1 剪刀就位" }
+    }
+  },
+  "hotspots": {
+    "ribosome": {
+      "title": "核糖体 · 蛋白质组装工厂",
+      "titleEn": "80S Ribosome (60S 大亚基 + 40S 小亚基)",
+      "role": "上下两个立体腔室咬合夹住蓝图带，内部三个凹槽分工接力，把散装氨基酸一颗颗串成长链从顶部通道送出。",
+      "color": "#2F6B5E",
+      "bgTint": "#ECFDF5",
+      "defaultStageId": "PeptideBond",
+      "defaultTimeSec": 3.2
+    },
+    "mrna": {
+      "title": "mRNA · 遗传密码蓝图带",
+      "titleEn": "mRNA Coding Blueprint Tape",
+      "role": "像一卷写满三字母口令的分子胶带，从右向左缓缓穿过工厂夹缝，规定先装哪颗氨基酸、最后在哪停工。",
+      "color": "#2563EB",
+      "bgTint": "#EFF6FF",
+      "defaultStageId": "Initiation",
+      "defaultTimeSec": 0.0
+    },
+    "trna": {
+      "title": "tRNA · 氨基酸小搬运手",
+      "titleEn": "Cloverleaf tRNA Delivery Arm",
+      "role": "三叶草造型的专职货车，底部带着反密码子接头核对暗号，顶部扛着对应氨基酸准时送进组装中心。",
+      "color": "#6D28D9",
+      "bgTint": "#F5F3FF",
+      "defaultStageId": "Docking",
+      "defaultTimeSec": 1.5
+    },
+    "atp": {
+      "title": "ATP / eRF1 · 能量推动与完工剪刀",
+      "titleEn": "Energy Fuel & eRF1 Release Complex",
+      "role": "组装推进过程中由能量微粒持续供给动力；等读到终点信号 UGA，琥珀色释放因子 eRF1 像剪刀一样把成品剪下来。",
+      "color": "#B45309",
+      "bgTint": "#FFFBEB",
+      "defaultStageId": "Translocation",
+      "defaultTimeSec": 5.0
+    }
+  }
+}
