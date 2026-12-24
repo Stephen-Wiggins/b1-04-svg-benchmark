@@ -479,6 +479,7 @@ async function run() {
     await page.locator('[data-stage-bookmark="WindUp"]').click();
     const windStage = await page.getByTestId("hud-stage").textContent();
     const windNotes = await page.getByTestId("hud-notes").textContent();
+    const plaqueWindText = await page.getByTestId("score-roll-plaque").textContent();
     const g48Wind = await page.locator('[data-gear="48T"]').getAttribute("transform");
 
     await page.locator('[data-stage-bookmark="Cadence"]').click();
@@ -529,6 +530,7 @@ async function run() {
     });
     const maxNotes = await page.getByTestId("hud-notes").textContent();
     const maxTimeAttr = await page.locator("#main-luminabox-svg").getAttribute("data-time-sec");
+    const plaqueEndText = await page.getByTestId("score-roll-plaque").textContent();
     await page.locator('[data-hotspot-btn="musicbox"]').click(); // jumps to 4.0s
     await page.locator('#main-luminabox-svg [data-hotspot="escapement"]').click();
     const escStage = await page.getByTestId("hud-stage").textContent();
@@ -558,7 +560,8 @@ async function run() {
     });
 
     record("F-04", maxTimeAttr === "8.00", `maxTime=${maxTimeAttr}`);
-    record("F-13", windNotes === "0 / 16" && maxNotes === "16 / 16" && tineDeflectingAt315, `wind=${windNotes}, max=${maxNotes}, tine4BentAt3.15=${tineDeflectingAt315}`);
+    const plaqueBoundsOk = Boolean(plaqueWindText?.includes("待奏") && plaqueWindText?.includes("首拍") && plaqueEndText?.includes("曲终"));
+    record("F-13", windNotes === "0 / 16" && maxNotes === "16 / 16" && tineDeflectingAt315 && plaqueBoundsOk, `wind=${windNotes}, max=${maxNotes}, tine4BentAt3.15=${tineDeflectingAt315}, plaqueBoundsOk=${plaqueBoundsOk}`);
     record("Q-05", maxNotes === "16 / 16" && maxTimeAttr === "8.00", `notes=${maxNotes}, time=${maxTimeAttr}`);
     record("F-06", escStage === "WindUp" && gearsStage === "GearCascade" && mbStage === "CombPluck" && craneStage === "HarmonicBloom" && liveHotspotOk && escBorder.includes("168, 68, 31"), `esc=${escStage}, gears=${gearsStage}, mb=${mbStage}, crane=${craneStage}, liveHotspot=${hsPreSec}->${hsAt0}->${hsAt500}`);
     record("F-07", Boolean(calloutMb?.includes("音筒钢梳")) && (await page.getByTestId("hotspot-stage-sync-btn").count()) === 1, `callout=${calloutMb}`);

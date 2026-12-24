@@ -437,10 +437,7 @@ export function App() {
     const passed = NOTES.filter((n) => timeSec >= n.beatSec);
     return passed.length > 0 ? passed[passed.length - 1] : NOTES[0];
   }, [timeSec]);
-  const nextNote = useMemo(() => {
-    const upcoming = NOTES.find((n) => n.beatSec > timeSec);
-    return upcoming ?? NOTES[0];
-  }, [timeSec]);
+  const upcomingNote = useMemo(() => NOTES.find((n) => n.beatSec > timeSec) ?? null, [timeSec]);
 
   // Physics-coupled horological kinematics
   const windUpFactor = Math.min(1, timeSec / 1.4);
@@ -1139,20 +1136,24 @@ export function App() {
                 })}
 
                 {/* Side Mechanical Score Roll Plaque inside Bay 3 */}
-                <g transform="translate(734, 372)">
+                <g data-testid="score-roll-plaque" transform="translate(734, 372)">
                   <rect x="0" y="0" width="124" height="118" rx="4" fill="#17100C" stroke="#8E6C3E" strokeWidth="1.2" />
                   <text x="11" y="20" fill="#B5A48B" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
                     曲目音窗 · {playedNotesCount}/{NOTES.length}
                   </text>
-                  <text x="11" y="49" fill="#FAF3E6" fontFamily="monospace" fontSize="22" fontWeight="700">
-                    ♪ {latestNote.note}
+                  <text x="11" y="49" fill="#FAF3E6" fontFamily="monospace" fontSize={playedNotesCount === 0 ? "18" : "22"} fontWeight="700">
+                    {playedNotesCount === 0 ? "♪ 待奏" : `♪ ${latestNote.note}`}
                   </text>
                   <text x="11" y="68" fill="#D4BE98" fontFamily="monospace" fontSize="10.2" fontWeight="600">
-                    {latestNote.freqHz.toFixed(0)} Hz · {latestNote.motif}
+                    {playedNotesCount === 0 ? "发条上弦蓄力中" : `${latestNote.freqHz.toFixed(0)} Hz · ${latestNote.motif}`}
                   </text>
                   <line x1="11" y1="80" x2="113" y2="80" stroke="#5A4632" strokeWidth="0.8" />
                   <text x="11" y="102" fill="#C89B54" fontFamily="PingFang SC, monospace" fontSize="10" fontWeight="600">
-                    下一拍：♪ {nextNote.note} ({nextNote.beatSec.toFixed(2)}s)
+                    {playedNotesCount === 0
+                      ? `首拍：♪ ${NOTES[0].note} (${NOTES[0].beatSec.toFixed(2)}s)`
+                      : upcomingNote
+                        ? `下一拍：♪ ${upcomingNote.note} (${upcomingNote.beatSec.toFixed(2)}s)`
+                        : `曲终 · 下轮 ♪ ${NOTES[0].note}`}
                   </text>
                 </g>
 
@@ -1467,7 +1468,7 @@ export function App() {
               <div className="section-heading-row">
                 <span className="section-kicker">当前联动简述</span>
                 <span className="tabular-nums" style={{ fontFamily: "var(--mono)", fontSize: 12, fontWeight: 600, color: "var(--brass)" }}>
-                  ♪ {latestNote.note} · {Math.round(latestNote.freqHz)} Hz
+                  {playedNotesCount === 0 ? "♪ 待奏" : `♪ ${latestNote.note} · ${Math.round(latestNote.freqHz)} Hz`}
                 </span>
               </div>
               <p style={{ margin: "0 0 10px", fontSize: 12.5, lineHeight: 1.6, color: "var(--ink-body)" }}>{stageMeta.story}</p>
