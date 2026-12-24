@@ -28,7 +28,6 @@ export function smoothBlend(keyframes: { t: number; v: number }[], t: number): n
   return keyframes[keyframes.length - 1].v;
 }
 
-/** Deterministic PRNG (Mulberry32) so structural granules are 100% reproducible across SSR/SVG exports. */
 function makeRng(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -39,19 +38,18 @@ function makeRng(seed: number): () => number {
   };
 }
 
-/** Desaturates bright RGB hex into natural matte structural-biology mineral pigments. */
-export function desaturateBioTone(hex: string, amount = 0.45): string {
+/** Strongly desaturates RGB hex into cohesive warm/cool stone-mineral structural biology pigments. */
+export function desaturateBioTone(hex: string, amount = 0.72): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return "#7E7467";
+  if (!m) return "#8B8173";
   const n = parseInt(m[1], 16);
   const r = (n >> 16) & 255;
   const g = (n >> 8) & 255;
   const b = n & 255;
-  // Blend toward warm neutral mineral bone/slate
-  const neutral = 0.32 * r + 0.52 * g + 0.16 * b;
-  const nr = Math.round(r * (1 - amount) + (neutral * 0.96 + 10) * amount);
-  const ng = Math.round(g * (1 - amount) + (neutral * 0.92 + 6) * amount);
-  const nb = Math.round(b * (1 - amount) + (neutral * 0.84) * amount);
+  const neutral = 0.34 * r + 0.5 * g + 0.16 * b;
+  const nr = Math.round(r * (1 - amount) + (neutral * 0.94 + 14) * amount);
+  const ng = Math.round(g * (1 - amount) + (neutral * 0.89 + 10) * amount);
+  const nb = Math.round(b * (1 - amount) + (neutral * 0.8 + 4) * amount);
   return `#${((1 << 24) + (nr << 16) + (ng << 8) + nb).toString(16).slice(1)}`;
 }
 
@@ -78,19 +76,14 @@ export interface PeptideBond3D {
   y1: number;
   x2: number;
   y2: number;
-  mx: number;
-  my: number;
-  ox: number;
-  oy: number;
-  nx: number;
-  ny: number;
   width: number;
   opacity: number;
 }
 
 /**
- * Computes a depth-sorted 3D space-filling polypeptide mass emerging smoothly out of the
- * 60S cutaway exit tunnel, with mineral-toned residue clusters & side-chain sub-spheres.
+ * Computes a depth-sorted nascent polypeptide that travels tightly through the curved
+ * 60S exit tunnel and then collapses asymmetrically into a compact folded protein clump
+ * above the tunnel exit (avoiding an evenly spaced vertical stack of colored spheres).
  */
 export function buildPolypeptide3D(params: {
   timeSec: number;
@@ -109,41 +102,48 @@ export function buildPolypeptide3D(params: {
   for (let i = 0; i < Math.min(8, codons.length); i += 1) {
     const spawn = spawnTimes[i] ?? 6.1;
     if (timeSec < spawn) continue;
-    const grow = Math.max(0.28, smoothstep(spawn, spawn + 0.35, timeSec));
+    const grow = Math.max(0.32, smoothstep(spawn, spawn + 0.35, timeSec));
 
-    const activeAge = Math.max(0, timeSec - spawn);
-    const arcStep = Math.min(7.5, activeAge * 1.15) + i * 0.14;
-    const tunnelClimb = Math.min(168, i * 18.2 + smoothstep(spawn, 6.6, timeSec) * 19);
-    const twistAngle = i * 0.94 + timeSec * 0.55;
-    const radialSpread = 7.4 + smoothstep(2.0, 6.8, timeSec) * (i * 2.05);
-
+    // Tunnel progress: 0..1 as residue moves from PTC up through exit mouth (~y=102), then folds laterally into globular clump
+    const climbSteps = Math.min(1.38, Math.max(0, (timeSec - spawn) * 0.24) + (rawNodes.length === 0 ? 0 : 0.04));
+    const exitFrac = clamp01((i * 0.14 + climbSteps * 0.52) / 1.0);
+    const inTunnelPathY = -i * 11.5 - smoothstep(spawn, 6.6, timeSec) * 14;
+    // Once past tunnel crown (above -110), residues fold tightly into an asymmetric helical globular knot!
+    const foldPhase = Math.max(0, (i - 2.2) * 0.95 + timeSec * 0.35);
+    const foldClusterX = i >= 2 ? Math.cos(foldPhase + i * 1.4) * (10 + (i % 3) * 5.5) + 12 * smoothstep(2, 7, i) : Math.sin(i * 0.8) * 3.5;
+    const foldClusterY =
+      i <= 2
+        ? -24 * i - smoothstep(spawn, 6.6, timeSec) * 18
+        : -96 - Math.sin(foldPhase * 0.85 + i * 1.1) * 16 - (i - 3) * 6.5 - smoothstep(spawn, 6.6, timeSec) * 10;
     const p: Vec3 = {
-      x: Math.sin(twistAngle) * radialSpread + (arcStep > 2 ? (i - 1.5) * 3.1 : 0),
-      y: -tunnelClimb - releaseLiftPx * (1 + i * 0.08),
-      z: Math.cos(twistAngle) * radialSpread,
+      x: foldClusterX * (0.45 + 0.55 * exitFrac) + 4,
+      y: Math.min(inTunnelPathY, foldClusterY) - releaseLiftPx * (0.85 + i * 0.06),
+      z: Math.sin(foldPhase * 1.2 + i * 1.7) * (8 + i * 1.5),
     };
+    // Keep strictly below top caption divider line (y=41)
+    const clampedY = Math.max(-162, p.y);
     const fov = 560;
-    const perspective = fov / Math.max(200, fov - p.z);
+    const perspective = fov / Math.max(220, fov - p.z);
     const sx = anchorX + p.x * perspective;
-    const sy = anchorY + p.y * perspective;
-    const radius = (11.2 + (i === 0 ? 0.9 : 0)) * perspective * (0.38 + 0.62 * grow);
-    const sideAngle = i * 2.2 + twistAngle * 0.4;
+    const sy = Math.max(54, anchorY + clampedY * perspective);
+    const radius = (11.8 + (i % 2 === 0 ? 1.4 : -0.4)) * perspective * (0.42 + 0.58 * grow);
+    const sideAngle = i * 2.35 + 0.6;
 
     rawNodes.push({
       index: i,
       aa: codons[i].aa || "AA",
       code: codons[i].code,
       color: codons[i].color,
-      mineralColor: desaturateBioTone(codons[i].color, 0.46),
+      mineralColor: desaturateBioTone(codons[i].color, 0.74),
       sx,
       sy,
       zCam: p.z,
       radius,
       bondScale: grow,
       scalePop: grow,
-      sideX: Math.cos(sideAngle) * radius * 0.72,
-      sideY: Math.sin(sideAngle) * radius * 0.58,
-      sideR: radius * 0.54,
+      sideX: Math.cos(sideAngle) * radius * 0.68,
+      sideY: Math.sin(sideAngle) * radius * 0.55,
+      sideR: radius * 0.62,
     });
   }
 
@@ -151,13 +151,6 @@ export function buildPolypeptide3D(params: {
   for (let i = 0; i < rawNodes.length - 1; i += 1) {
     const a = rawNodes[i];
     const b = rawNodes[i + 1];
-    const dx = b.sx - a.sx;
-    const dy = b.sy - a.sy;
-    const len = Math.max(1, Math.hypot(dx, dy));
-    const px = -dy / len;
-    const py = dx / len;
-    const mx = (a.sx + b.sx) * 0.5;
-    const my = (a.sy + b.sy) * 0.5;
     const scale = Math.min(a.bondScale, b.bondScale);
     bonds.push({
       key: `bond-${i}`,
@@ -165,13 +158,7 @@ export function buildPolypeptide3D(params: {
       y1: a.sy,
       x2: b.sx,
       y2: b.sy,
-      mx,
-      my,
-      ox: mx + px * 5.8,
-      oy: my + py * 5.8,
-      nx: mx - px * 5.0,
-      ny: my - py * 5.0,
-      width: 6.4 * scale,
+      width: 8.5 * scale,
       opacity: 0.92 * scale,
     });
   }
@@ -179,6 +166,13 @@ export function buildPolypeptide3D(params: {
   const nodesSorted = [...rawNodes].sort((a, b) => a.zCam - b.zCam);
   return { nodesSorted, bonds };
 }
+
+/** Asymmetric outer silhouette paths for Cryo-EM 60S (L1 stalk left, off-center CP, extended right P-stalk) & 40S (Platform/Body/Beak). */
+export const RIBOSOME_60S_SHELL_PATH =
+  "M 232 294 C 210 272, 206 232, 224 206 C 242 182, 272 198, 286 176 C 306 134, 344 106, 396 108 C 424 108, 438 92, 472 94 C 508 96, 526 116, 566 122 C 612 128, 646 154, 668 192 C 698 198, 742 208, 746 234 C 748 256, 718 262, 694 268 C 680 272, 686 294, 672 298 C 632 308, 272 308, 232 294 Z";
+
+export const RIBOSOME_40S_SHELL_PATH =
+  "M 244 352 C 232 362, 236 388, 258 398 C 284 410, 312 404, 332 422 C 364 452, 444 454, 514 446 C 574 440, 622 414, 656 392 C 688 372, 706 356, 684 342 C 652 326, 608 344, 558 342 C 496 340, 424 344, 356 338 C 304 334, 260 338, 244 352 Z";
 
 export interface CryoGranule {
   cx: number;
@@ -190,96 +184,91 @@ export interface CryoGranule {
   opacity: number;
 }
 
-/**
- * Generates irregular, organic protruding perimeter clusters and interior granular protein/rRNA
- * sub-domains for both 60S and 40S subunits so the silhouette reads as rough cryo-EM density.
- */
 function generateCryoGranules(): { g60: CryoGranule[]; g40: CryoGranule[]; rim60: CryoGranule[]; rim40: CryoGranule[] } {
-  const rng = makeRng(805412);
+  const rng = makeRng(805499);
   const g60: CryoGranule[] = [];
   const rim60: CryoGranule[] = [];
   const g40: CryoGranule[] = [];
   const rim40: CryoGranule[] = [];
 
-  // 60S irregular bumpy perimeter (above y=92 so V-03 top margin holds, carving L1 stalk, CP, P-stalk)
-  for (let i = 0; i < 42; i += 1) {
-    const t = i / 41;
-    const ang = Math.PI + t * Math.PI; // PI -> 2*PI upper dome sweep
-    let rX = 236;
-    let rY = 194;
-    // L1 stalk bulge left, Central Protuberance top, P-stalk right
-    if (t < 0.16) rX += 16 * Math.sin(t * 20);
-    if (t > 0.42 && t < 0.56) rY += 12 * Math.sin(((t - 0.42) / 0.14) * Math.PI);
-    if (t > 0.84) rX += 14 * Math.sin((1 - t) * 22);
-    const cx = 480 + Math.cos(ang) * rX + (rng() - 0.5) * 14;
-    const cy = Math.max(106, 294 + Math.sin(ang) * rY + (rng() - 0.5) * 12);
-    const rx = 14 + rng() * 14;
-    const ry = 11 + rng() * 11;
-    rim60.push({
-      cx,
-      cy,
-      rx,
-      ry,
-      rot: Math.round((rng() - 0.5) * 70),
-      tone: t < 0.58 ? (rng() > 0.4 ? "light" : "mid") : "deep",
-      opacity: 0.94,
-    });
+  // Asymmetric 60S protruding surface nodules (following L1 stalk -> off-center CP -> steep right P-stalk)
+  const anchors60: [number, number][] = [
+    [224, 248], [218, 224], [238, 198], [274, 190], [302, 162], [332, 134], [368, 114], [406, 108],
+    [448, 98], [486, 98], [526, 112], [564, 124], [604, 138], [638, 164], [666, 194], [704, 208],
+    [736, 228], [734, 248], [702, 264], [674, 286], [244, 286],
+  ];
+  for (let i = 0; i < anchors60.length; i += 1) {
+    const [ax, ay] = anchors60[i];
+    for (let k = 0; k < 2; k += 1) {
+      const cx = ax + (rng() - 0.5) * 18;
+      const cy = Math.max(96, ay + (rng() - 0.5) * 16);
+      rim60.push({
+        cx,
+        cy,
+        rx: 12 + rng() * 14,
+        ry: 9 + rng() * 11,
+        rot: Math.round((rng() - 0.5) * 85),
+        tone: cx < 490 && cy < 215 ? (rng() > 0.3 ? "light" : "mid") : rng() > 0.45 ? "mid" : "deep",
+        opacity: 0.95,
+      });
+    }
   }
 
-  // 60S dense interior protein/rRNA granules (outside the carved central E/P/A cavity)
-  for (let i = 0; i < 110; i += 1) {
+  // Dense interior cryo-EM protein/rRNA granules for 60S
+  for (let i = 0; i < 130; i += 1) {
     const ang = Math.PI + rng() * Math.PI;
-    const radFrac = 0.42 + rng() * 0.56;
-    const cx = 480 + Math.cos(ang) * 224 * radFrac + (rng() - 0.5) * 12;
-    const cy = Math.max(108, 292 + Math.sin(ang) * 182 * radFrac + (rng() - 0.5) * 10);
-    // Avoid overwriting the central exit tunnel or inner reaction pocket
-    const inInnerCavity = cy > 198 && cx > 312 && cx < 648;
-    const inTunnel = cy >= 98 && cy <= 212 && cx > 458 && cx < 524;
+    const radFrac = 0.4 + rng() * 0.58;
+    const cx = 468 + Math.cos(ang) * 238 * radFrac + (rng() - 0.5) * 16;
+    const cy = Math.max(100, 290 + Math.sin(ang) * 186 * radFrac + (rng() - 0.5) * 14);
+    const inInnerCavity = cy > 196 && cx > 304 && cx < 642;
+    const inTunnel = cy >= 96 && cy <= 212 && cx > 456 && cx < 524;
     if (inInnerCavity || inTunnel) continue;
     g60.push({
       cx,
       cy,
-      rx: 8 + rng() * 13,
-      ry: 7 + rng() * 10,
+      rx: 7 + rng() * 13,
+      ry: 6 + rng() * 10,
       rot: Math.round((rng() - 0.5) * 90),
-      tone: cx < 460 && cy < 230 ? (rng() > 0.35 ? "light" : "mid") : rng() > 0.5 ? "mid" : "deep",
-      opacity: 0.72 + rng() * 0.24,
+      tone: cx < 450 && cy < 220 ? (rng() > 0.28 ? "light" : "mid") : cx > 540 || cy > 250 ? "deep" : rng() > 0.5 ? "mid" : "deep",
+      opacity: 0.78 + rng() * 0.2,
     });
   }
 
-  // 40S irregular rocky perimeter (Platform left, Decoding saddle top, Body bottom, Beak right)
-  for (let i = 0; i < 34; i += 1) {
-    const t = i / 33;
-    const ang = t * Math.PI; // 0 -> PI lower bowl sweep
-    const rX = 216 + (t < 0.14 || t > 0.86 ? 12 : 0);
-    const rY = 104 + Math.sin(t * Math.PI * 3) * 6;
-    const cx = 480 + Math.cos(ang) * rX + (rng() - 0.5) * 12;
-    const cy = 348 + Math.sin(ang) * rY + (rng() - 0.5) * 10;
-    rim40.push({
-      cx,
-      cy,
-      rx: 13 + rng() * 13,
-      ry: 9 + rng() * 9,
-      rot: Math.round((rng() - 0.5) * 60),
-      tone: t > 0.55 ? "light" : t > 0.25 ? "mid" : "deep",
-      opacity: 0.94,
-    });
+  // Asymmetric 40S protruding nodules (wide Platform left -> deep neck -> heavy central Body -> narrow Beak right)
+  const anchors40: [number, number][] = [
+    [248, 364], [254, 386], [284, 400], [322, 412], [358, 434], [404, 444], [454, 446],
+    [506, 440], [556, 432], [602, 414], [642, 392], [678, 368], [688, 350],
+  ];
+  for (let i = 0; i < anchors40.length; i += 1) {
+    const [ax, ay] = anchors40[i];
+    for (let k = 0; k < 2; k += 1) {
+      const cx = ax + (rng() - 0.5) * 16;
+      const cy = ay + (rng() - 0.5) * 14;
+      rim40.push({
+        cx,
+        cy,
+        rx: 11 + rng() * 13,
+        ry: 8 + rng() * 9,
+        rot: Math.round((rng() - 0.5) * 75),
+        tone: cy < 385 && cx < 490 ? "light" : cx < 540 ? "mid" : "deep",
+        opacity: 0.95,
+      });
+    }
   }
 
-  // 40S dense internal 18S rRNA / protein globular sub-domains
-  for (let i = 0; i < 82; i += 1) {
+  for (let i = 0; i < 95; i += 1) {
     const ang = rng() * Math.PI;
-    const radFrac = 0.2 + rng() * 0.78;
-    const cx = 480 + Math.cos(ang) * 204 * radFrac + (rng() - 0.5) * 10;
-    const cy = 348 + Math.sin(ang) * 96 * radFrac + (rng() - 0.5) * 8;
+    const radFrac = 0.18 + rng() * 0.8;
+    const cx = 460 + Math.cos(ang) * 204 * radFrac + (rng() - 0.5) * 14;
+    const cy = 348 + Math.sin(ang) * 94 * radFrac + (rng() - 0.5) * 10;
     g40.push({
       cx,
       cy,
-      rx: 8 + rng() * 12,
-      ry: 6 + rng() * 9,
+      rx: 7 + rng() * 12,
+      ry: 5.5 + rng() * 8.5,
       rot: Math.round((rng() - 0.5) * 85),
-      tone: cy < 390 && cx < 500 ? (rng() > 0.35 ? "light" : "mid") : rng() > 0.45 ? "mid" : "deep",
-      opacity: 0.74 + rng() * 0.22,
+      tone: cy < 382 && cx < 460 ? (rng() > 0.3 ? "light" : "mid") : cy > 410 || cx > 545 ? "deep" : "mid",
+      opacity: 0.78 + rng() * 0.2,
     });
   }
 
@@ -288,38 +277,58 @@ function generateCryoGranules(): { g60: CryoGranule[]; g40: CryoGranule[]; rim60
 
 export const CRYO_RIBOSOME_GRANULES = generateCryoGranules();
 
-/** Background cytosolic macromolecules & chaperones (Goodsell cellular crowding surrounding 80S). */
 export interface CytosolComplex {
   x: number;
   y: number;
-  r: number;
+  rx: number;
+  ry: number;
+  rot: number;
   lobe2x: number;
   lobe2y: number;
   lobe2r: number;
+  lobe3x: number;
+  lobe3y: number;
+  lobe3r: number;
   fill: string;
   opacity: number;
-  layer: "far" | "mid";
+  farBlur: boolean;
 }
 
+/** Dense Goodsell-style cytosolic macromolecular crowding filling left, right, upper & lower field depth. */
 function generateCytosolCrowding(): CytosolComplex[] {
-  const rng = makeRng(241973);
-  const tones = ["#2F4A42", "#524130", "#3D4759", "#4B3B4F", "#474D3C", "#5E4836"];
-  const leftSpots: [number, number][] = [
-    [68, 92], [142, 128], [52, 174], [122, 212], [186, 168], [84, 268], [164, 254], [48, 342], [118, 392], [188, 434], [76, 464],
+  const rng = makeRng(330199);
+  const tones = ["#2B3A35", "#3E3226", "#2E3540", "#39303C", "#383B2E", "#443628", "#27333A"];
+  const spots: [number, number, boolean][] = [
+    // Left crowding zone
+    [34, 86, true], [116, 74, true], [198, 92, true], [62, 138, false], [154, 132, false],
+    [28, 198, false], [108, 190, true], [184, 174, false], [48, 256, true], [136, 252, false],
+    [32, 314, false], [102, 318, true], [174, 304, true], [56, 378, false], [142, 372, false],
+    [36, 434, true], [122, 432, false], [212, 424, true], [88, 492, true], [196, 498, true],
+    // Top flanking pockets (keeping center-top caption strip untouched)
+    [276, 80, true], [656, 82, true], [744, 78, true],
+    // Right crowding zone
+    [826, 84, true], [912, 92, true], [782, 134, false], [872, 138, false],
+    [934, 188, true], [824, 186, false], [776, 238, true], [874, 242, false],
+    [932, 294, true], [818, 296, false], [886, 356, false], [784, 368, true],
+    [736, 412, false], [834, 418, false], [924, 412, true], [768, 488, true], [884, 494, true],
+    // Lower mid-plane crowding beneath ER edge
+    [318, 496, true], [444, 504, true], [588, 498, true],
   ];
-  const rightSpots: [number, number][] = [
-    [814, 92], [892, 132], [762, 146], [858, 198], [912, 252], [876, 336], [798, 388], [902, 424], [834, 466], [748, 444],
-  ];
-  return [...leftSpots, ...rightSpots].map(([x, y], idx) => ({
+  return spots.map(([x, y, farBlur], idx) => ({
     x: x + (rng() - 0.5) * 14,
     y: y + (rng() - 0.5) * 12,
-    r: 12 + rng() * 14,
-    lobe2x: (rng() - 0.5) * 18,
-    lobe2y: (rng() - 0.5) * 14,
-    lobe2r: 9 + rng() * 11,
+    rx: 18 + rng() * 18,
+    ry: 13 + rng() * 14,
+    rot: Math.round((rng() - 0.5) * 80),
+    lobe2x: (rng() - 0.5) * 24,
+    lobe2y: (rng() - 0.5) * 18,
+    lobe2r: 11 + rng() * 13,
+    lobe3x: (rng() - 0.5) * 22,
+    lobe3y: (rng() - 0.5) * 18,
+    lobe3r: 9 + rng() * 11,
     fill: tones[idx % tones.length],
-    opacity: idx % 3 === 0 ? 0.28 : 0.36,
-    layer: idx % 2 === 0 ? "far" : "mid",
+    opacity: farBlur ? 0.42 : 0.62,
+    farBlur,
   }));
 }
 
@@ -327,20 +336,20 @@ export const CYTOSOL_CROWDING = generateCytosolCrowding();
 
 /** Hydrophobic L4/L22 protein clusters lining the 60S Polypeptide Exit Tunnel (PET). */
 export const EXIT_TUNNEL_BEADS: { x: number; y: number; r: number; tone: string }[] = [
-  { x: 463, y: 208, r: 6.4, tone: "#2E5D52" },
-  { x: 464, y: 193, r: 7.0, tone: "#234940" },
-  { x: 467, y: 177, r: 7.2, tone: "#386E61" },
-  { x: 472, y: 161, r: 6.6, tone: "#22463D" },
-  { x: 477, y: 145, r: 7.0, tone: "#33675A" },
-  { x: 481, y: 129, r: 7.4, tone: "#3E786A" },
-  { x: 485, y: 112, r: 6.8, tone: "#29554A" },
-  { x: 500, y: 208, r: 6.6, tone: "#234940" },
-  { x: 501, y: 192, r: 7.2, tone: "#356B5E" },
-  { x: 503, y: 176, r: 6.8, tone: "#22463D" },
-  { x: 506, y: 160, r: 7.4, tone: "#3B7365" },
-  { x: 510, y: 144, r: 7.0, tone: "#29554A" },
-  { x: 514, y: 128, r: 7.2, tone: "#3F796B" },
-  { x: 518, y: 112, r: 6.6, tone: "#22463D" },
+  { x: 463, y: 208, r: 6.4, tone: "#254C43" },
+  { x: 464, y: 193, r: 7.0, tone: "#1C3C34" },
+  { x: 467, y: 177, r: 7.2, tone: "#2F5E53" },
+  { x: 472, y: 161, r: 6.6, tone: "#1B3A32" },
+  { x: 477, y: 145, r: 7.0, tone: "#2B564C" },
+  { x: 481, y: 129, r: 7.4, tone: "#34665A" },
+  { x: 485, y: 112, r: 6.8, tone: "#22463D" },
+  { x: 500, y: 208, r: 6.6, tone: "#1C3C34" },
+  { x: 501, y: 192, r: 7.2, tone: "#2D5B50" },
+  { x: 503, y: 176, r: 6.8, tone: "#1B3A32" },
+  { x: 506, y: 160, r: 7.4, tone: "#326256" },
+  { x: 510, y: 144, r: 7.0, tone: "#22463D" },
+  { x: 514, y: 128, r: 7.2, tone: "#36685C" },
+  { x: 518, y: 112, r: 6.6, tone: "#1B3A32" },
 ];
 
 export interface BaseStyle {
@@ -351,12 +360,11 @@ export interface BaseStyle {
   hBonds: number;
 }
 
-// Biochemical stained nucleobase pigments (natural mineral tones instead of neon candy colors)
 const NUCLEOBASE_MAP: Record<string, BaseStyle> = {
-  A: { base: "A", fill: "#2B8A68", rim: "#96D6BE", complement: "U", hBonds: 2 },
-  U: { base: "U", fill: "#B54D5C", rim: "#E7B4BC", complement: "A", hBonds: 2 },
-  G: { base: "G", fill: "#38689E", rim: "#A6C5E8", complement: "C", hBonds: 3 },
-  C: { base: "C", fill: "#B38237", rim: "#E5CFA2", complement: "G", hBonds: 3 },
+  A: { base: "A", fill: "#2B7D60", rim: "#86C2AD", complement: "U", hBonds: 2 },
+  U: { base: "U", fill: "#9E4653", rim: "#D49FA7", complement: "A", hBonds: 2 },
+  G: { base: "G", fill: "#365D8C", rim: "#96B3D6", complement: "C", hBonds: 3 },
+  C: { base: "C", fill: "#9E7434", rim: "#D4B98C", complement: "G", hBonds: 3 },
 };
 
 export function getBaseStyle(letter: string): BaseStyle {
@@ -380,10 +388,6 @@ export interface HBondBridge {
   opacity: number;
 }
 
-/**
- * Computes exact SVG stage-coordinate hydrogen-bond lines between transformed tRNA
- * anticodon prong tips (with uniform 10px world spacing) and mRNA nucleobase tops.
- */
 export function computeHBondBridges(params: {
   trnaX: number;
   trnaY: number;

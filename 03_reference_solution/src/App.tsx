@@ -10,6 +10,8 @@ import {
   EXIT_TUNNEL_BEADS,
   getAnticodonBases,
   getBaseStyle,
+  RIBOSOME_40S_SHELL_PATH,
+  RIBOSOME_60S_SHELL_PATH,
   smoothBlend,
   smoothstep,
 } from "./bio3d";
@@ -50,7 +52,7 @@ const HOTSPOT_INFO = seqData.hotspots as Record<
 
 const DURATION = tokens.timeline.durationSec;
 
-/** Renders a solid, folded 3D ribonucleoprotein L-shaped tRNA (no neon stroke) with helical base rungs & phosphate beads. */
+/** Renders a dark, compact bent-L helical RNA tRNA (PDB-inspired elbow, no symmetric cartoon fingers). */
 function RealisticTrnaMolecule({
   codonCode,
   scale = 1,
@@ -64,53 +66,45 @@ function RealisticTrnaMolecule({
 }) {
   const antiBases = getAnticodonBases(codonCode);
   const localPitch = 10 / scale;
-  const mutedAa = aaColor ? desaturateBioTone(aaColor, 0.46) : undefined;
+  const mutedAa = aaColor ? desaturateBioTone(aaColor, 0.72) : undefined;
   return (
     <g transform={`scale(${scale})`}>
-      {/* Solid molded 3D nucleic-acid density volume (deep plum-slate + crevice shadow, zero neon edge) */}
+      {/* Dark asymmetric bent-L nucleic-acid helical body (compact elbow, no palm/finger wings) */}
       <path
-        d="M -12 33 C -16 17, -16 4, -29 -6 C -39 -16, -36 -33, -21 -36 C -9 -38, -6 -22, -5 -13 L -5 -55 C -5 -63, 5 -63, 5 -55 L 6 -13 C 10 -22, 16 -36, 27 -31 C 38 -25, 36 -9, 24 1 C 14 10, 14 21, 11 33 Q 0 38, -12 33 Z"
+        d="M -10 32 C -11 16, -12 0, -14 -14 C -16 -24, -10 -32, -5 -44 L -3 -58 C -2 -62, 6 -62, 6 -56 L 8 -22 C 11 -14, 10 -4, 9 10 C 9 20, 9 27, 9 32 Q 0 36, -10 32 Z"
         fill="url(#trnaSolidBodyGrad)"
-        stroke="#18121E"
+        stroke="#120E17"
         strokeWidth="1.4"
       />
-      {/* Internal recessed helical groove showing stacked warm ivory-bone base-pair rungs */}
+      {/* Internal recessed helical groove showing stacked muted parchment base-pair plates */}
       <path
-        d="M -3.5 -53 L -3.5 -10 C -8 -22, -16 -27, -23 -25 C -29 -22, -28 -12, -18 -5 C -9 1, -7 15, -7 29 L 7 29 C 7 15, 9 1, 18 -5 C 27 -12, 27 -22, 21 -25 C 14 -27, 8 -20, 3.5 -10 L 3.5 -53 Z"
-        fill="#1F1727"
-        fillOpacity="0.68"
+        d="M -1.5 -54 L -4 -20 C -9 -14, -9 -4, -6 28 L 5.5 28 C 6 2, 7 -14, 5 -22 L 4 -54 Z"
+        fill="#15101A"
+        fillOpacity="0.72"
       />
-      {[-50, -43, -36, -29, -22, -15].map((ry) => (
-        <line key={`acc-${ry}`} x1="-4" y1={ry} x2="4" y2={ry} stroke="#C6BCAB" strokeOpacity="0.72" strokeWidth="2.0" strokeLinecap="round" />
+      {[-50, -43, -36, -29, -22].map((ry, idx) => (
+        <line key={`acc-${ry}`} x1={-2 + idx * 0.3} y1={ry} x2={4.5} y2={ry - 1.2} stroke="#9E9384" strokeOpacity="0.68" strokeWidth="2.1" strokeLinecap="round" />
       ))}
-      {[4, 11, 18, 25].map((ry) => (
-        <line key={`anti-${ry}`} x1="-7.5" y1={ry} x2="7.5" y2={ry} stroke="#BDB1A0" strokeOpacity="0.74" strokeWidth="2.1" strokeLinecap="round" />
+      {[-12, -5, 2, 9, 16, 24].map((ry) => (
+        <line key={`anti-${ry}`} x1="-6.5" y1={ry} x2="6.5" y2={ry} stroke="#8F8577" strokeOpacity="0.72" strokeWidth="2.2" strokeLinecap="round" />
       ))}
-      {[-22, -16, -10].map((rx) => (
-        <line key={`dl-${rx}`} x1={rx} y1="-25" x2={rx} y2="-13" stroke="#A6998C" strokeOpacity="0.58" strokeWidth="1.8" strokeLinecap="round" />
-      ))}
-      {[10, 16, 22].map((rx) => (
-        <line key={`tl-${rx}`} x1={rx} y1="-24" x2={rx} y2="-12" stroke="#A6998C" strokeOpacity="0.58" strokeWidth="1.8" strokeLinecap="round" />
-      ))}
-      {/* Sculpted phosphate-sugar ribose backbone nodules tracing the 3D fold */}
+      {/* Sculpted phosphate-sugar ribose backbone bumps along the bent L-helix */}
       {[
-        [-4.5, -52], [-4.5, -40], [-5.2, -26], [-12, -29], [-24, -27], [-30, -16], [-21, -4], [-12, 9], [-10, 22],
-        [4.5, -52], [4.5, -40], [5.2, -26], [13, -27], [24, -24], [29, -13], [20, -2], [11, 11], [9, 23],
+        [-3, -53], [-5, -42], [-9, -30], [-12, -18], [-11, -5], [-10, 8], [-9, 21],
+        [5, -52], [6, -39], [8, -26], [9, -13], [8, 1], [8, 15], [8, 25],
       ].map(([nx, ny], ni) => (
         <g key={`rb-${ni}`} transform={`translate(${nx}, ${ny})`}>
-          <circle r="3.2" fill="#6F5E7B" stroke="#1A1322" strokeWidth="0.7" />
-          <circle cx="-0.9" cy="-0.9" r="1.1" fill="#BDB0C7" opacity="0.55" />
+          <circle r="2.7" fill="#493F52" stroke="#120E16" strokeWidth="0.7" />
+          <circle cx="-0.7" cy="-0.7" r="0.9" fill="#8C7E98" opacity="0.4" />
         </g>
       ))}
-      {/* 3′-CCA Acceptor Tail & Ester-linked Desaturated Amino Acid Cluster */}
+      {/* 3′-CCA Acceptor Tail & Ester-linked Desaturated Amino Acid Mass */}
       {aaCode && mutedAa && (
-        <g transform="translate(0, -68)">
-          <line x1="0" y1="11" x2="0" y2="2" stroke="#C5A978" strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="-7.2" cy="2.2" r="3.6" fill="#A64E46" stroke="#1C1411" strokeWidth="0.8" />
-          <circle cx="7.2" cy="2.2" r="3.6" fill="#46698C" stroke="#1C1411" strokeWidth="0.8" />
-          <circle cx="0" cy="-2" r="11.4" fill={mutedAa} stroke="#1B1612" strokeWidth="1.2" />
-          <circle cx="0" cy="-2" r="11.4" fill="url(#sphereSpecularHighlight)" />
-          <text x="0" y="1.4" textAnchor="middle" fill="#F5EFE6" fontFamily="monospace" fontSize="7.8" fontWeight="700">
+        <g transform="translate(2, -67)">
+          <line x1="0" y1="10" x2="0" y2="2" stroke="#9E8963" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="0" cy="-2" r="10.4" fill={mutedAa} stroke="#17130E" strokeWidth="1.2" />
+          <circle cx="0" cy="-2" r="10.4" fill="url(#sphereSpecularHighlight)" />
+          <text x="0" y="1.2" textAnchor="middle" fill="#EAE2D6" fontFamily="monospace" fontSize="7.4" fontWeight="700">
             {aaCode}
           </text>
         </g>
@@ -128,7 +122,7 @@ function RealisticTrnaMolecule({
               height="9.5"
               rx="1.8"
               fill={bs.fill}
-              stroke="#17120E"
+              stroke="#14100C"
               strokeWidth="0.85"
             />
           </g>
@@ -603,11 +597,11 @@ export function App() {
                     <stop offset="82%" stopColor="#193357" />
                     <stop offset="100%" stopColor="#0C1726" />
                   </linearGradient>
-                  <radialGradient id="trnaSolidBodyGrad" cx="34%" cy="26%" r="76%">
-                    <stop offset="0%" stopColor="#847292" />
-                    <stop offset="46%" stopColor="#544462" />
-                    <stop offset="86%" stopColor="#2B2136" />
-                    <stop offset="100%" stopColor="#16101C" />
+                  <radialGradient id="trnaSolidBodyGrad" cx="32%" cy="24%" r="76%">
+                    <stop offset="0%" stopColor="#5B4F66" />
+                    <stop offset="48%" stopColor="#383042" />
+                    <stop offset="86%" stopColor="#201A26" />
+                    <stop offset="100%" stopColor="#120E17" />
                   </radialGradient>
                   <radialGradient id="erf1ProteinGrad" cx="35%" cy="28%" r="72%">
                     <stop offset="0%" stopColor="#EBD6A7" />
@@ -626,66 +620,64 @@ export function App() {
                     <stop offset="100%" stopColor="#100D0A" stopOpacity="0" />
                   </radialGradient>
                   <filter id="bgBokehBlur" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="3.2" />
+                    <feGaussianBlur stdDeviation="1.4" />
                   </filter>
                   <filter id="softLightBlur" x="-25%" y="-25%" width="150%" height="150%">
                     <feGaussianBlur stdDeviation="24" />
                   </filter>
-                  <filter id="cryoGranularFilter" x="-4%" y="-4%" width="108%" height="108%">
-                    <feTurbulence type="fractalNoise" baseFrequency="0.52" numOctaves="3" seed="17" result="noise" />
-                    <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.8" xChannelSelector="R" yChannelSelector="G" />
+                  <filter id="cryoGranularFilter" x="-5%" y="-5%" width="110%" height="110%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.48" numOctaves="3" seed="17" result="noise" />
+                    <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.4" xChannelSelector="R" yChannelSelector="G" />
                   </filter>
                   <filter id="bioDepthShadow" x="-15%" y="-15%" width="135%" height="140%">
-                    <feDropShadow dx="2" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity="0.66" />
+                    <feDropShadow dx="2" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity="0.68" />
                   </filter>
                   <clipPath id="ribosome60Clip">
-                    <path d="M 244 298 C 228 280, 222 246, 238 220 C 254 196, 272 192, 290 174 C 322 132, 376 112, 434 106 C 452 96, 488 94, 514 104 C 578 112, 636 142, 672 184 C 694 198, 728 206, 726 232 C 724 252, 706 270, 714 298 C 676 310, 282 310, 244 298 Z" />
+                    <path d={RIBOSOME_60S_SHELL_PATH} />
                   </clipPath>
                   <clipPath id="ribosome40Clip">
-                    <path d="M 262 346 C 248 354, 248 378, 264 394 C 294 426, 368 450, 480 450 C 594 450, 668 424, 696 392 C 712 374, 704 352, 680 344 C 646 334, 594 342, 540 340 C 480 338, 420 342, 364 338 C 318 334, 280 338, 262 346 Z" />
+                    <path d={RIBOSOME_40S_SHELL_PATH} />
                   </clipPath>
                   <clipPath id="mrnaSlotClip">
                     <rect x="64" y="286" width="832" height="92" rx="10" />
                   </clipPath>
                 </defs>
 
-                {/* Cellular Cytosol Environment + Goodsell Macromolecular Crowding + Deep ER Membrane */}
+                {/* Goodsell-Style Crowded Cellular Cytoplasm Microenvironment & ER Foundation */}
                 <rect x="0" y="0" width="960" height="540" fill="url(#cytoplasmBgGrad)" />
                 <ellipse cx="360" cy="215" rx="260" ry="185" transform="rotate(-24 360 215)" fill="url(#keyLightBeamGrad)" filter="url(#softLightBlur)" pointerEvents="none" />
                 <circle cx="480" cy="248" r="228" fill="url(#bloomGlowGrad)" pointerEvents="none" />
 
-                {/* Layered ER Bilayer Foundation & Filament Strands grounding the 80S complex inside the cell */}
-                <g opacity="0.34" pointerEvents="none">
-                  <path d="M -20 478 Q 240 444, 480 468 T 980 458" fill="none" stroke="#6E5740" strokeWidth="22" strokeOpacity="0.45" />
-                  <path d="M -20 468 Q 240 434, 480 458 T 980 448" fill="none" stroke="#A68764" strokeWidth="3.2" strokeDasharray="3 8" strokeOpacity="0.55" />
-                  <path d="M -20 488 Q 240 454, 480 478 T 980 468" fill="none" stroke="#8C6E4E" strokeWidth="3.2" strokeDasharray="3 8" strokeOpacity="0.48" />
-                  {/* Faint cytosolic cytoskeletal filaments */}
-                  <path d="M -10 156 Q 140 194, 260 152 M 700 164 Q 830 132, 970 182" fill="none" stroke="#5E4D3B" strokeWidth="2.4" strokeOpacity="0.42" />
-                </g>
-
-                {/* Out-of-Focus Cytosolic Crowding Proteins & Chaperones filling empty left/right margins naturally */}
-                <g filter="url(#bgBokehBlur)" pointerEvents="none">
-                  {CYTOSOL_CROWDING.map((cm, ci) => (
-                    <g key={`cyto-${ci}`} opacity={cm.opacity}>
-                      <circle cx={cm.x} cy={cm.y} r={cm.r} fill={cm.fill} stroke="#0B0907" strokeWidth="1" />
-                      <circle cx={cm.x + cm.lobe2x} cy={cm.y + cm.lobe2y} r={cm.lobe2r} fill={cm.fill} stroke="#0B0907" strokeWidth="0.9" />
-                      <circle cx={cm.x - cm.r * 0.25} cy={cm.y - cm.r * 0.25} r={cm.r * 0.35} fill="#C4B094" opacity="0.16" />
+                {/* Far-plane crowded cytosolic macromolecules & cytoskeletal filaments (eliminates empty black void) */}
+                <g pointerEvents="none">
+                  <path d="M -10 144 Q 140 198, 286 154 M 646 158 Q 810 120, 974 178 M -10 388 Q 160 342, 310 398 M 640 396 Q 820 434, 974 374" fill="none" stroke="#42372C" strokeWidth="3.2" strokeOpacity="0.52" />
+                  <g filter="url(#bgBokehBlur)">
+                    {CYTOSOL_CROWDING.filter((c) => c.farBlur).map((cm, ci) => (
+                      <g key={`cyto-far-${ci}`} opacity={cm.opacity}>
+                        <ellipse cx={cm.x} cy={cm.y} rx={cm.rx} ry={cm.ry} transform={`rotate(${cm.rot} ${cm.x} ${cm.y})`} fill={cm.fill} stroke="#110E0B" strokeWidth="1.2" />
+                        <circle cx={cm.x + cm.lobe2x} cy={cm.y + cm.lobe2y} r={cm.lobe2r} fill={cm.fill} stroke="#110E0B" strokeWidth="1" />
+                        <circle cx={cm.x + cm.lobe3x} cy={cm.y + cm.lobe3y} r={cm.lobe3r} fill={cm.fill} stroke="#110E0B" strokeWidth="0.9" />
+                      </g>
+                    ))}
+                  </g>
+                  {/* Mid-plane sharp-edged Goodsell macromolecular cross-sections packing left & right field */}
+                  {CYTOSOL_CROWDING.filter((c) => !c.farBlur).map((cm, ci) => (
+                    <g key={`cyto-mid-${ci}`} opacity={cm.opacity}>
+                      <ellipse cx={cm.x} cy={cm.y} rx={cm.rx} ry={cm.ry} transform={`rotate(${cm.rot} ${cm.x} ${cm.y})`} fill={cm.fill} stroke="#100D0A" strokeWidth="1.3" />
+                      <circle cx={cm.x + cm.lobe2x} cy={cm.y + cm.lobe2y} r={cm.lobe2r} fill={cm.fill} stroke="#100D0A" strokeWidth="1.1" />
+                      <circle cx={cm.x - cm.rx * 0.25} cy={cm.y - cm.ry * 0.25} r={cm.ry * 0.36} fill="#9C8D78" opacity="0.14" />
                     </g>
                   ))}
                 </g>
 
-                {/* Subtle Crisp Floor Grounding Shadow & Floating Cytoplasm Cofactors */}
-                <ellipse cx="480" cy="466" rx="305" ry="24" fill="#000000" opacity="0.6" />
-                <g pointerEvents="none" opacity="0.38">
-                  {[
-                    [84, 108, 3.8], [174, 152, 2.6], [862, 118, 4.0], [794, 194, 2.8], [116, 424, 3.1], [844, 418, 3.0], [224, 456, 2.4], [744, 452, 2.5],
-                  ].map(([vx, vy, vr], idx) => (
-                    <g key={idx} transform={`translate(${(vx + Math.sin(timeSec * 1.0 + idx) * 4.2).toFixed(1)}, ${(vy + Math.cos(timeSec * 0.85 + idx) * 3.5).toFixed(1)})`}>
-                      <circle r={vr} fill="#C8A66E" fillOpacity="0.45" />
-                      <circle cx={-vr * 0.25} cy={-vr * 0.25} r={vr * 0.38} fill="#EFE2C6" fillOpacity="0.6" />
-                    </g>
-                  ))}
+                {/* ER Lipid Bilayer Foundation + Sec61 Translocon Edge beneath the 80S Complex */}
+                <g opacity="0.48" pointerEvents="none">
+                  <path d="M -20 478 Q 240 444, 480 468 T 980 458" fill="none" stroke="#5E4A36" strokeWidth="24" strokeOpacity="0.6" />
+                  <path d="M -20 467 Q 240 433, 480 457 T 980 447" fill="none" stroke="#9C7F5D" strokeWidth="3.4" strokeDasharray="3 7" strokeOpacity="0.62" />
+                  <path d="M -20 489 Q 240 455, 480 479 T 980 469" fill="none" stroke="#856A4C" strokeWidth="3.4" strokeDasharray="3 7" strokeOpacity="0.54" />
                 </g>
+
+                <ellipse cx="476" cy="466" rx="305" ry="22" fill="#000000" opacity="0.62" />
 
                 {/* Calm Dark Caption Header Band (preserving >= 10:1 V-12 contrast) */}
                 <g pointerEvents="none">
@@ -726,14 +718,13 @@ export function App() {
                   onMouseLeave={() => setHoveredHotspot(null)}
                   onClick={() => selectHotspot("ribosome")}
                 >
-                  {/* 60S Large Subunit (Irregular Rocky Cryo-EM Silhouette + 150 Packed Granular Domains) */}
+                  {/* 60S Large Subunit (Asymmetric Cryo-EM Silhouette: L1 Stalk + Off-center CP + P-Stalk GTPase Pocket) */}
                   <g transform={`translate(0, ${(-clampGap * 0.65).toFixed(2)})`} filter="url(#bioDepthShadow)">
-                    {/* Rugged outer perimeter protein clusters breaking up the dome contour */}
                     <g filter="url(#cryoGranularFilter)">
                       <path
-                        d="M 244 298 C 228 280, 222 246, 238 220 C 254 196, 272 192, 290 174 C 322 132, 376 112, 434 106 C 452 96, 488 94, 514 104 C 578 112, 636 142, 672 184 C 694 198, 728 206, 726 232 C 724 252, 706 270, 714 298 C 676 310, 282 310, 244 298 Z"
-                        fill="#091612"
-                        transform="translate(8, -5)"
+                        d={RIBOSOME_60S_SHELL_PATH}
+                        fill="#081310"
+                        transform="translate(9, -5)"
                       />
                       {CRYO_RIBOSOME_GRANULES.rim60.map((gr, gi) => (
                         <ellipse
@@ -744,14 +735,14 @@ export function App() {
                           ry={gr.ry.toFixed(1)}
                           transform={`rotate(${gr.rot} ${gr.cx.toFixed(1)} ${gr.cy.toFixed(1)})`}
                           fill={gr.tone === "light" ? "url(#subunit60LobeLight)" : gr.tone === "mid" ? "url(#subunit60LobeMid)" : "url(#subunit60LobeDeep)"}
-                          stroke="#06120F"
+                          stroke="#050F0C"
                           strokeWidth="1.2"
                           opacity={gr.opacity}
                         />
                       ))}
-                      {/* Packed interior 28S rRNA / protein granular relief */}
+                      {/* Packed interior 28S rRNA / protein granular relief with sharp value separation */}
                       <g clipPath="url(#ribosome60Clip)">
-                        <rect x="210" y="88" width="530" height="232" fill="url(#subunit60OuterGrad)" opacity="0.92" />
+                        <rect x="200" y="88" width="560" height="232" fill="url(#subunit60OuterGrad)" opacity="0.95" />
                         {CRYO_RIBOSOME_GRANULES.g60.map((gr, gi) => (
                           <ellipse
                             key={`g60-${gi}`}
@@ -761,18 +752,18 @@ export function App() {
                             ry={gr.ry.toFixed(1)}
                             transform={`rotate(${gr.rot} ${gr.cx.toFixed(1)} ${gr.cy.toFixed(1)})`}
                             fill={gr.tone === "light" ? "url(#subunit60LobeLight)" : gr.tone === "mid" ? "url(#subunit60LobeMid)" : "url(#subunit60LobeDeep)"}
-                            stroke="#05100D"
-                            strokeOpacity="0.62"
-                            strokeWidth="0.9"
+                            stroke="#040D0A"
+                            strokeOpacity="0.68"
+                            strokeWidth="0.95"
                             opacity={gr.opacity.toFixed(2)}
                           />
                         ))}
                         <path
-                          d="M 278 242 Q 332 214, 372 152 M 396 122 Q 442 158, 436 206 M 536 116 Q 574 162, 616 178 M 628 228 Q 664 234, 702 224"
+                          d="M 274 236 Q 328 206, 368 144 M 396 122 Q 442 158, 436 206 M 536 116 Q 574 162, 616 178 M 628 228 Q 664 234, 702 224"
                           fill="none"
-                          stroke="#050F0C"
-                          strokeOpacity="0.58"
-                          strokeWidth="3.4"
+                          stroke="#040C0A"
+                          strokeOpacity="0.65"
+                          strokeWidth="3.6"
                           strokeLinecap="round"
                         />
                       </g>
@@ -833,12 +824,12 @@ export function App() {
                     </text>
                   </g>
 
-                  {/* 40S Small Subunit Base (Granular Knobby 18S rRNA + Protein Domains) */}
+                  {/* 40S Small Subunit Base (Asymmetric Platform + Body + Tapered Decoding Beak) */}
                   <g transform={`translate(0, ${(clampGap * 0.55).toFixed(2)})`} filter="url(#bioDepthShadow)">
                     <g filter="url(#cryoGranularFilter)">
                       <path
-                        d="M 262 346 C 248 354, 248 378, 264 394 C 294 426, 368 450, 480 450 C 594 450, 668 424, 696 392 C 712 374, 704 352, 680 344 C 646 334, 594 342, 540 340 C 480 338, 420 342, 364 338 C 318 334, 280 338, 262 346 Z"
-                        fill="#140C06"
+                        d={RIBOSOME_40S_SHELL_PATH}
+                        fill="#120B05"
                         transform="translate(6, 5)"
                       />
                       {CRYO_RIBOSOME_GRANULES.rim40.map((gr, gi) => (
@@ -850,13 +841,13 @@ export function App() {
                           ry={gr.ry.toFixed(1)}
                           transform={`rotate(${gr.rot} ${gr.cx.toFixed(1)} ${gr.cy.toFixed(1)})`}
                           fill={gr.tone === "light" ? "url(#subunit40LobeLight)" : gr.tone === "mid" ? "url(#subunit40LobeMid)" : "url(#subunit40LobeDeep)"}
-                          stroke="#140B05"
+                          stroke="#120A04"
                           strokeWidth="1.2"
                           opacity={gr.opacity}
                         />
                       ))}
                       <g clipPath="url(#ribosome40Clip)">
-                        <rect x="240" y="330" width="480" height="128" fill="url(#subunit40OuterGrad)" opacity="0.92" />
+                        <rect x="224" y="328" width="492" height="132" fill="url(#subunit40OuterGrad)" opacity="0.94" />
                         {CRYO_RIBOSOME_GRANULES.g40.map((gr, gi) => (
                           <ellipse
                             key={`g40-${gi}`}
@@ -866,24 +857,24 @@ export function App() {
                             ry={gr.ry.toFixed(1)}
                             transform={`rotate(${gr.rot} ${gr.cx.toFixed(1)} ${gr.cy.toFixed(1)})`}
                             fill={gr.tone === "light" ? "url(#subunit40LobeLight)" : gr.tone === "mid" ? "url(#subunit40LobeMid)" : "url(#subunit40LobeDeep)"}
-                            stroke="#140A04"
-                            strokeOpacity="0.65"
-                            strokeWidth="0.9"
+                            stroke="#120904"
+                            strokeOpacity="0.68"
+                            strokeWidth="0.95"
                             opacity={gr.opacity.toFixed(2)}
                           />
                         ))}
                         <path
-                          d="M 294 366 Q 344 392, 412 396 M 474 374 Q 538 398, 608 378"
+                          d="M 284 366 Q 338 394, 412 396 M 474 374 Q 538 398, 608 378"
                           fill="none"
-                          stroke="#160B04"
-                          strokeOpacity="0.6"
-                          strokeWidth="3.2"
+                          stroke="#120903"
+                          strokeOpacity="0.66"
+                          strokeWidth="3.4"
                           strokeLinecap="round"
                         />
-                        <path d="M 358 340 Q 480 358, 602 340" fill="none" stroke="#110803" strokeOpacity="0.62" strokeWidth="6" strokeLinecap="round" />
+                        <path d="M 358 340 Q 480 358, 602 340" fill="none" stroke="#0F0702" strokeOpacity="0.64" strokeWidth="6" strokeLinecap="round" />
                       </g>
                     </g>
-                    <text x="480" y="428" textAnchor="middle" fill="#F2DEC0" fontFamily="PingFang SC, serif" fontSize="11.6" fontWeight="600" opacity="0.94">
+                    <text x="462" y="428" textAnchor="middle" fill="#F2DEC0" fontFamily="PingFang SC, serif" fontSize="11.6" fontWeight="600" opacity="0.94">
                       40S 读码小亚基
                     </text>
                   </g>
@@ -976,7 +967,8 @@ export function App() {
                     </g>
                   </g>
 
-                  <text x="86" y="366" fill="#BFDBFE" fontFamily="PingFang SC, monospace" fontSize="10.2" fontWeight="600">
+                  <rect x="64" y="352" width="164" height="19" rx="6" fill="#0E0B09" fillOpacity="0.86" stroke="#304C78" strokeOpacity="0.45" strokeWidth="0.8" />
+                  <text x="72" y="365" fill="#BFDBFE" fontFamily="PingFang SC, monospace" fontSize="9.8" fontWeight="600">
                     mRNA 遗传密码带 (5′ → 3′ 推进)
                   </text>
 
@@ -1102,34 +1094,29 @@ export function App() {
                     );
                   })()}
 
-                  {/* Depth-Sorted Volumetric Mineral Space-Filling Polypeptide Chain (no candy jellybeans) */}
+                  {/* Depth-Sorted Tertiary Folded Polypeptide Clump (coiled protein mass, not spaced beads) */}
                   <g data-polypeptide-chain="true">
                     {peptide3D.bonds.map((b) => (
-                      <g key={b.key} opacity={b.opacity.toFixed(2)}>
-                        <line
-                          x1={b.x1.toFixed(1)}
-                          y1={b.y1.toFixed(1)}
-                          x2={b.x2.toFixed(1)}
-                          y2={b.y2.toFixed(1)}
-                          stroke="#B89B6C"
-                          strokeWidth={b.width.toFixed(2)}
-                          strokeLinecap="round"
-                        />
-                        {/* Peptide bond C=O oxygen & N-H nitrogen atomic satellites */}
-                        <circle cx={b.ox.toFixed(1)} cy={b.oy.toFixed(1)} r="2.9" fill="#A64B42" stroke="#1C1410" strokeWidth="0.7" />
-                        <circle cx={b.nx.toFixed(1)} cy={b.ny.toFixed(1)} r="2.6" fill="#466D96" stroke="#14181F" strokeWidth="0.7" />
-                      </g>
+                      <line
+                        key={b.key}
+                        x1={b.x1.toFixed(1)}
+                        y1={b.y1.toFixed(1)}
+                        x2={b.x2.toFixed(1)}
+                        y2={b.y2.toFixed(1)}
+                        stroke="#7D7262"
+                        strokeWidth={b.width.toFixed(2)}
+                        strokeOpacity={b.opacity.toFixed(2)}
+                        strokeLinecap="round"
+                      />
                     ))}
                     {peptide3D.nodesSorted.map((node) => (
                       <g key={node.index} data-aa-node={node.index} transform={`translate(${node.sx.toFixed(1)}, ${node.sy.toFixed(1)})`}>
-                        <circle cx="2.4" cy="3.4" r={node.radius.toFixed(1)} fill="#000000" opacity="0.5" />
-                        {/* Side-chain sub-sphere giving irregular molecular protein mass */}
-                        <circle cx={node.sideX.toFixed(1)} cy={node.sideY.toFixed(1)} r={node.sideR.toFixed(1)} fill={node.mineralColor} stroke="#16120D" strokeWidth="1" />
+                        <circle cx="2.0" cy="2.8" r={node.radius.toFixed(1)} fill="#000000" opacity="0.48" />
+                        <circle cx={node.sideX.toFixed(1)} cy={node.sideY.toFixed(1)} r={node.sideR.toFixed(1)} fill={node.mineralColor} stroke="#15120D" strokeWidth="1" />
                         <circle cx={node.sideX.toFixed(1)} cy={node.sideY.toFixed(1)} r={node.sideR.toFixed(1)} fill="url(#sphereSpecularHighlight)" />
-                        {/* Primary alpha-carbon residue mass with matte mineral directional lighting */}
-                        <circle cx="0" cy="0" r={node.radius.toFixed(1)} fill={node.mineralColor} stroke="#18130E" strokeWidth="1.2" />
+                        <circle cx="0" cy="0" r={node.radius.toFixed(1)} fill={node.mineralColor} stroke="#16120D" strokeWidth="1.2" />
                         <circle cx="0" cy="0" r={node.radius.toFixed(1)} fill="url(#sphereSpecularHighlight)" />
-                        <text y="3.0" textAnchor="middle" fill="#F2ECE1" fontFamily="monospace" fontSize={(node.radius * 0.65).toFixed(1)} fontWeight="700">
+                        <text y="2.6" textAnchor="middle" fill="#EAE2D4" fillOpacity="0.78" fontFamily="monospace" fontSize={(node.radius * 0.56).toFixed(1)} fontWeight="700">
                           {node.aa}
                         </text>
                       </g>
@@ -1148,7 +1135,7 @@ export function App() {
                   )}
                 </g>
 
-                {/* HOTSPOT 4: Docked ATP/GTP Cofactor at P-Stalk Entry + 3-Domain eRF1 Release Complex */}
+                {/* HOTSPOT 4: Docked ATP Energy Pocket inside 60S Factor-Binding Cleft + 3-Domain eRF1 Release Complex */}
                 <g
                   data-hotspot="atp"
                   className={focusClass("atp")}
@@ -1157,41 +1144,37 @@ export function App() {
                   onMouseLeave={() => setHoveredHotspot(null)}
                   onClick={() => selectHotspot("atp")}
                 >
-                  <rect x="658" y="186" width="136" height="122" fill="transparent" />
+                  <rect x="606" y="206" width="110" height="96" fill="transparent" />
 
-                  {/* Fuel Conduit docked tight into the 60S P-stalk / A-site GTPase pocket */}
-                  <path d="M 736 254 Q 690 218, 636 244" fill="none" stroke="#C48B3B" strokeOpacity="0.42" strokeDasharray="3.5 3.5" strokeWidth="1.8" />
+                  {/* Fuel Conduit embedded directly inside the 60S P-stalk pocket into A-site catalysis */}
+                  <path d="M 656 264 Q 634 242, 608 250" fill="none" stroke="#B68238" strokeOpacity="0.48" strokeDasharray="3 3" strokeWidth="1.7" />
                   {[0, 1, 2].map((i) => {
                     const phase = ((timeSec * 0.48 + i / 3) % 1);
                     const u = 1 - phase;
-                    const qx = u * u * 736 + 2 * u * phase * 690 + phase * phase * 636;
-                    const qy = u * u * 254 + 2 * u * phase * 218 + phase * phase * 244;
+                    const qx = u * u * 656 + 2 * u * phase * 634 + phase * phase * 608;
+                    const qy = u * u * 264 + 2 * u * phase * 242 + phase * phase * 250;
                     return (
-                      <g key={`atp-${i}`} opacity={0.48 + 0.45 * Math.sin(phase * Math.PI)}>
-                        <circle cx={qx.toFixed(1)} cy={qy.toFixed(1)} r="8.5" fill="#B87E34" fillOpacity="0.22" />
-                        <circle cx={qx.toFixed(1)} cy={qy.toFixed(1)} r="4.4" fill="#E3C07B" stroke="#6B4214" strokeWidth="0.9" />
+                      <g key={`atp-${i}`} opacity={0.5 + 0.45 * Math.sin(phase * Math.PI)}>
+                        <circle cx={qx.toFixed(1)} cy={qy.toFixed(1)} r="7.5" fill="#B87E34" fillOpacity="0.24" />
+                        <circle cx={qx.toFixed(1)} cy={qy.toFixed(1)} r="3.8" fill="#DEC085" stroke="#5E3910" strokeWidth="0.9" />
                       </g>
                     );
                   })}
-                  {/* Adenine–Ribose–Triphosphate Docked Complex beside 60S P-Stalk */}
-                  <g transform="translate(744, 258)" filter="url(#bioDepthShadow)">
-                    {/* Subtle chaperone protein pocket holding ATP beside P-stalk */}
-                    <ellipse cx="-2" cy="4" rx="28" ry="20" fill="#2A2016" fillOpacity="0.72" stroke="#5E462C" strokeWidth="1.1" />
-                    <circle cx="-11" cy="7" r="9.5" fill="#633D19" stroke="#C48B3B" strokeWidth="1.2" />
-                    <polygon points="0,-5 9,1 6,10 -5,10 -8,1" fill="#7D4E22" stroke="#D4A152" strokeWidth="1.1" />
+                  {/* Adenine–Ribose–Triphosphate Docked PHYSICALLY Inside 60S Right Pocket (no standalone outside label) */}
+                  <g transform="translate(656, 266)">
+                    <ellipse cx="-2" cy="1" rx="22" ry="15" fill="#172420" fillOpacity="0.88" stroke="#36574C" strokeWidth="1" />
+                    <circle cx="-9" cy="3" r="6.8" fill="#593718" stroke="#A67432" strokeWidth="1.1" />
+                    <polygon points="0,-4 7,0 5,8 -4,8 -6,0" fill="#6E461F" stroke="#BF8B40" strokeWidth="1" />
                     {[
-                      [10, -7, 4.4, "#B87E34"],
-                      [17, -13, 4.6, "#D4A152"],
-                      [24, -19, 5.2, "#EBD6A7"],
+                      [7, -5, 3.6, "#A67432"],
+                      [12, -9, 3.8, "#C29148"],
+                      [17, -13, 4.2, "#DFC28B"],
                     ].map(([px, py, pr, pf], pi) => (
                       <g key={`p-${pi}`}>
-                        <line x1={pi === 0 ? 4 : Number(px) - 7} y1={pi === 0 ? -2 : Number(py) + 6} x2={px} y2={py} stroke="#D4B57B" strokeWidth="1.5" />
-                        <circle cx={px} cy={py} r={pr} fill={String(pf)} stroke="#3B230B" strokeWidth="0.9" />
+                        <line x1={pi === 0 ? 3 : Number(px) - 5} y1={pi === 0 ? -1 : Number(py) + 4} x2={px} y2={py} stroke="#C2A36B" strokeWidth="1.3" />
+                        <circle cx={px} cy={py} r={pr} fill={String(pf)} stroke="#331E09" strokeWidth="0.8" />
                       </g>
                     ))}
-                    <text x="0" y="21" textAnchor="middle" fill="#EAE0CE" fontFamily="monospace" fontSize="9.4" fontWeight="700">
-                      ATP
-                    </text>
                   </g>
 
                   {/* 3-Domain Sculpted eRF1 Release Complex (N codon-sensor over UGA + M GGQ catalytic finger + C hinge) */}
@@ -1202,16 +1185,13 @@ export function App() {
                       opacity={erf1Presence}
                       filter="url(#bioDepthShadow)"
                     >
-                      {/* M-domain GGQ hairpin reaching upward into PTC peptidyl bond */}
                       <path
                         d={`M -4 -14 C -8 -36, ${(erf1BladeOpenDeg * 0.25).toFixed(1)} -48, 2 -52 C 10 -46, 10 -30, 8 -12`}
                         fill="url(#erf1ProteinGrad)"
                         stroke="#2E1B08"
                         strokeWidth="1.2"
                       />
-                      {/* C-domain structural body */}
                       <ellipse cx="12" cy="-2" rx="18" ry="13" transform="rotate(-18 12 -2)" fill="url(#erf1ProteinGrad)" stroke="#3B220B" strokeWidth="1.1" />
-                      {/* N-domain NIKS/TAS codon-reading finger gripping UGA */}
                       <path
                         d={`M -16 4 C -18 22, -6 30, 2 30 C 12 30, 20 20, 14 4 Z`}
                         fill="url(#erf1ProteinGrad)"
@@ -1229,7 +1209,7 @@ export function App() {
 
                   {(selectedHotspot === "atp" || hoveredHotspot === "atp") && (
                     <path
-                      d="M 624 202 L 624 182 L 644 182 M 776 182 L 796 182 L 796 202 M 624 294 L 624 314 L 644 314 M 776 314 L 796 314 L 796 294"
+                      d="M 604 222 L 604 202 L 624 202 M 698 202 L 718 202 L 718 222 M 604 284 L 604 304 L 624 304 M 698 304 L 718 304 L 718 284"
                       fill="none"
                       stroke="#E5C27D"
                       strokeOpacity={selectedHotspot === "atp" ? 1 : 0.45}
