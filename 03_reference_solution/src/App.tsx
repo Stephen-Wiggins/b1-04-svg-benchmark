@@ -66,27 +66,27 @@ function RealisticTrnaMolecule({
 }) {
   const antiBases = getAnticodonBases(codonCode);
   const localPitch = 10 / scale;
-  const mutedAa = aaColor ? desaturateBioTone(aaColor, 0.72) : undefined;
+  const mutedAa = aaColor ? desaturateBioTone(aaColor, 0.35) : undefined;
   return (
     <g transform={`scale(${scale})`}>
       {/* Dark asymmetric bent-L nucleic-acid helical body (compact elbow, no palm/finger wings) */}
       <path
-        d="M -10 32 C -11 16, -12 0, -14 -14 C -16 -24, -10 -32, -5 -44 L -3 -58 C -2 -62, 6 -62, 6 -56 L 8 -22 C 11 -14, 10 -4, 9 10 C 9 20, 9 27, 9 32 Q 0 36, -10 32 Z"
+        d="M -14 32 C -15 14, -16 -2, -19 -16 C -21 -27, -14 -36, -8 -47 L -5 -60 C -4 -65, 8 -65, 8 -58 L 11 -24 C 15 -15, 14 -4, 13 11 C 13 21, 13 28, 13 32 Q 0 37, -14 32 Z"
         fill="url(#trnaSolidBodyGrad)"
         stroke="#120E17"
         strokeWidth="1.4"
       />
       {/* Internal recessed helical groove showing stacked muted parchment base-pair plates */}
       <path
-        d="M -1.5 -54 L -4 -20 C -9 -14, -9 -4, -6 28 L 5.5 28 C 6 2, 7 -14, 5 -22 L 4 -54 Z"
+        d="M -2 -56 L -6 -22 C -12 -15, -12 -4, -9 28 L 8.5 28 C 9 2, 10 -15, 7 -24 L 5.5 -56 Z"
         fill="#15101A"
         fillOpacity="0.72"
       />
       {[-50, -43, -36, -29, -22].map((ry, idx) => (
-        <line key={`acc-${ry}`} x1={-2 + idx * 0.3} y1={ry} x2={4.5} y2={ry - 1.2} stroke="#9E9384" strokeOpacity="0.68" strokeWidth="2.1" strokeLinecap="round" />
+        <line key={`acc-${ry}`} x1={-2 + idx * 0.3} y1={ry} x2={4.5} y2={ry - 1.2} stroke="#E3D3B8" strokeOpacity="0.85" strokeWidth="2.8" strokeLinecap="round" />
       ))}
       {[-12, -5, 2, 9, 16, 24].map((ry) => (
-        <line key={`anti-${ry}`} x1="-6.5" y1={ry} x2="6.5" y2={ry} stroke="#8F8577" strokeOpacity="0.72" strokeWidth="2.2" strokeLinecap="round" />
+        <line key={`anti-${ry}`} x1="-9" y1={ry} x2="9" y2={ry} stroke="#DCC9A8" strokeOpacity="0.85" strokeWidth="2.9" strokeLinecap="round" />
       ))}
       {/* Sculpted phosphate-sugar ribose backbone bumps along the bent L-helix */}
       {[
@@ -94,16 +94,16 @@ function RealisticTrnaMolecule({
         [5, -52], [6, -39], [8, -26], [9, -13], [8, 1], [8, 15], [8, 25],
       ].map(([nx, ny], ni) => (
         <g key={`rb-${ni}`} transform={`translate(${nx}, ${ny})`}>
-          <circle r="2.7" fill="#493F52" stroke="#120E16" strokeWidth="0.7" />
-          <circle cx="-0.7" cy="-0.7" r="0.9" fill="#8C7E98" opacity="0.4" />
+          <circle r="3.4" fill="#7A5F70" stroke="#120E16" strokeWidth="0.7" />
+          <circle cx="-0.9" cy="-0.9" r="1.2" fill="#D8BFC9" opacity="0.55" />
         </g>
       ))}
       {/* 3′-CCA Acceptor Tail & Ester-linked Desaturated Amino Acid Mass */}
       {aaCode && mutedAa && (
         <g transform="translate(2, -67)">
           <line x1="0" y1="10" x2="0" y2="2" stroke="#9E8963" strokeWidth="2.2" strokeLinecap="round" />
-          <circle cx="0" cy="-2" r="10.4" fill={mutedAa} stroke="#17130E" strokeWidth="1.2" />
-          <circle cx="0" cy="-2" r="10.4" fill="url(#sphereSpecularHighlight)" />
+          <circle cx="0" cy="-3" r="13" fill={mutedAa} stroke="#17130E" strokeWidth="1.2" />
+          <circle cx="0" cy="-3" r="13" fill="url(#sphereSpecularHighlight)" />
           <text x="0" y="1.2" textAnchor="middle" fill="#EAE2D6" fontFamily="monospace" fontSize="7.4" fontWeight="700">
             {aaCode}
           </text>
@@ -525,9 +525,9 @@ export function App() {
               >
                 <defs>
                   <radialGradient id="cytoplasmBgGrad" cx="46%" cy="38%" r="78%">
-                    <stop offset="0%" stopColor="#262019" />
-                    <stop offset="56%" stopColor="#181410" />
-                    <stop offset="100%" stopColor="#100D0A" />
+                    <stop offset="0%" stopColor="#3B2F22" />
+                    <stop offset="56%" stopColor="#251C14" />
+                    <stop offset="100%" stopColor="#17110C" />
                   </radialGradient>
                   <linearGradient id="keyLightBeamGrad" x1="18%" y1="6%" x2="72%" y2="85%">
                     <stop offset="0%" stopColor="#EED9AD" stopOpacity="0.13" />
@@ -535,24 +535,24 @@ export function App() {
                     <stop offset="100%" stopColor="#100D0A" stopOpacity="0" />
                   </linearGradient>
                   <radialGradient id="subunit60OuterGrad" cx="36%" cy="28%" r="72%">
-                    <stop offset="0%" stopColor="#4F8577" />
-                    <stop offset="44%" stopColor="#2C574D" />
-                    <stop offset="82%" stopColor="#163029" />
+                    <stop offset="0%" stopColor="#7FA99A" />
+                    <stop offset="44%" stopColor="#49796A" />
+                    <stop offset="82%" stopColor="#27473D" />
                     <stop offset="100%" stopColor="#0A1814" />
                   </radialGradient>
                   <radialGradient id="subunit60LobeLight" cx="32%" cy="28%" r="72%">
-                    <stop offset="0%" stopColor="#6EA395" stopOpacity="0.96" />
-                    <stop offset="52%" stopColor="#326156" stopOpacity="0.95" />
+                    <stop offset="0%" stopColor="#9DC4B5" stopOpacity="0.96" />
+                    <stop offset="52%" stopColor="#5B8B7C" stopOpacity="0.95" />
                     <stop offset="100%" stopColor="#112722" stopOpacity="0.98" />
                   </radialGradient>
                   <radialGradient id="subunit60LobeMid" cx="34%" cy="30%" r="72%">
-                    <stop offset="0%" stopColor="#4F8174" stopOpacity="0.94" />
-                    <stop offset="56%" stopColor="#234940" stopOpacity="0.95" />
+                    <stop offset="0%" stopColor="#7FA99A" stopOpacity="0.94" />
+                    <stop offset="56%" stopColor="#3E6B5E" stopOpacity="0.95" />
                     <stop offset="100%" stopColor="#0C1C18" stopOpacity="0.99" />
                   </radialGradient>
                   <radialGradient id="subunit60LobeDeep" cx="36%" cy="32%" r="72%">
-                    <stop offset="0%" stopColor="#356055" stopOpacity="0.92" />
-                    <stop offset="60%" stopColor="#17342D" stopOpacity="0.96" />
+                    <stop offset="0%" stopColor="#5B8577" stopOpacity="0.92" />
+                    <stop offset="60%" stopColor="#2B4F44" stopOpacity="0.96" />
                     <stop offset="100%" stopColor="#07120F" stopOpacity="0.99" />
                   </radialGradient>
                   <linearGradient id="subunit60RimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -561,9 +561,9 @@ export function App() {
                     <stop offset="100%" stopColor="#0D201B" stopOpacity="0.95" />
                   </linearGradient>
                   <radialGradient id="cavityPocketGrad" cx="50%" cy="42%" r="64%">
-                    <stop offset="0%" stopColor="#14201C" />
-                    <stop offset="68%" stopColor="#0B1210" />
-                    <stop offset="100%" stopColor="#050807" />
+                    <stop offset="0%" stopColor="#2A3A33" />
+                    <stop offset="68%" stopColor="#1B2822" />
+                    <stop offset="100%" stopColor="#101915" />
                   </radialGradient>
                   <radialGradient id="ptcCatalysisGlow" cx="50%" cy="50%" r="55%">
                     <stop offset="0%" stopColor="#E6B966" stopOpacity={currentStage.id === "PeptideBond" || currentStage.id === "Termination" ? "0.28" : "0.1"} />
@@ -571,24 +571,24 @@ export function App() {
                     <stop offset="100%" stopColor="#0B1210" stopOpacity="0" />
                   </radialGradient>
                   <radialGradient id="subunit40OuterGrad" cx="38%" cy="26%" r="75%">
-                    <stop offset="0%" stopColor="#A67D54" />
-                    <stop offset="48%" stopColor="#6D4B2B" />
-                    <stop offset="85%" stopColor="#362212" />
+                    <stop offset="0%" stopColor="#C49A6E" />
+                    <stop offset="48%" stopColor="#8F653C" />
+                    <stop offset="85%" stopColor="#54371D" />
                     <stop offset="100%" stopColor="#190F07" />
                   </radialGradient>
                   <radialGradient id="subunit40LobeLight" cx="32%" cy="26%" r="72%">
-                    <stop offset="0%" stopColor="#C1976C" stopOpacity="0.95" />
-                    <stop offset="54%" stopColor="#7E5634" stopOpacity="0.94" />
+                    <stop offset="0%" stopColor="#DCB98C" stopOpacity="0.95" />
+                    <stop offset="54%" stopColor="#A17448" stopOpacity="0.94" />
                     <stop offset="100%" stopColor="#301E10" stopOpacity="0.98" />
                   </radialGradient>
                   <radialGradient id="subunit40LobeMid" cx="35%" cy="30%" r="72%">
-                    <stop offset="0%" stopColor="#9B7149" stopOpacity="0.94" />
-                    <stop offset="58%" stopColor="#5E3D21" stopOpacity="0.95" />
+                    <stop offset="0%" stopColor="#BC8F5F" stopOpacity="0.94" />
+                    <stop offset="58%" stopColor="#7D5530" stopOpacity="0.95" />
                     <stop offset="100%" stopColor="#23140A" stopOpacity="0.99" />
                   </radialGradient>
                   <radialGradient id="subunit40LobeDeep" cx="38%" cy="34%" r="72%">
-                    <stop offset="0%" stopColor="#785332" stopOpacity="0.92" />
-                    <stop offset="62%" stopColor="#402815" stopOpacity="0.96" />
+                    <stop offset="0%" stopColor="#9C7448" stopOpacity="0.92" />
+                    <stop offset="62%" stopColor="#5C3D20" stopOpacity="0.96" />
                     <stop offset="100%" stopColor="#140B05" stopOpacity="0.99" />
                   </radialGradient>
                   <linearGradient id="mrnaRibbonGrad" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -598,10 +598,10 @@ export function App() {
                     <stop offset="100%" stopColor="#0C1726" />
                   </linearGradient>
                   <radialGradient id="trnaSolidBodyGrad" cx="32%" cy="24%" r="76%">
-                    <stop offset="0%" stopColor="#5B4F66" />
-                    <stop offset="48%" stopColor="#383042" />
-                    <stop offset="86%" stopColor="#201A26" />
-                    <stop offset="100%" stopColor="#120E17" />
+                    <stop offset="0%" stopColor="#9A7E8C" />
+                    <stop offset="48%" stopColor="#6B5264" />
+                    <stop offset="86%" stopColor="#42303E" />
+                    <stop offset="100%" stopColor="#241820" />
                   </radialGradient>
                   <radialGradient id="erf1ProteinGrad" cx="35%" cy="28%" r="72%">
                     <stop offset="0%" stopColor="#EBD6A7" />
@@ -627,7 +627,7 @@ export function App() {
                   </filter>
                   <filter id="cryoGranularFilter" x="-5%" y="-5%" width="110%" height="110%">
                     <feTurbulence type="fractalNoise" baseFrequency="0.48" numOctaves="3" seed="17" result="noise" />
-                    <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.4" xChannelSelector="R" yChannelSelector="G" />
+                    <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.5" xChannelSelector="R" yChannelSelector="G" />
                   </filter>
                   <filter id="bioDepthShadow" x="-15%" y="-15%" width="135%" height="140%">
                     <feDropShadow dx="2" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity="0.68" />
@@ -688,7 +688,7 @@ export function App() {
                     y="27"
                     fill="#FAF3E6"
                     fontFamily="PingFang SC, Noto Serif SC, serif"
-                    fontSize="12.8"
+                    fontSize="14.6"
                     fontWeight="600"
                   >
                     {stageMeta.zh}
@@ -701,7 +701,7 @@ export function App() {
                     textAnchor="end"
                     fill="#E8C888"
                     fontFamily="ui-monospace, PingFang SC, monospace"
-                    fontSize="11.4"
+                    fontSize="12.4"
                     fontWeight="600"
                   >
                     {focusCalloutLabel}
@@ -736,7 +736,8 @@ export function App() {
                           transform={`rotate(${gr.rot} ${gr.cx.toFixed(1)} ${gr.cy.toFixed(1)})`}
                           fill={gr.tone === "light" ? "url(#subunit60LobeLight)" : gr.tone === "mid" ? "url(#subunit60LobeMid)" : "url(#subunit60LobeDeep)"}
                           stroke="#050F0C"
-                          strokeWidth="1.2"
+                          strokeOpacity="0.35"
+                          strokeWidth="1"
                           opacity={gr.opacity}
                         />
                       ))}
@@ -753,11 +754,13 @@ export function App() {
                             transform={`rotate(${gr.rot} ${gr.cx.toFixed(1)} ${gr.cy.toFixed(1)})`}
                             fill={gr.tone === "light" ? "url(#subunit60LobeLight)" : gr.tone === "mid" ? "url(#subunit60LobeMid)" : "url(#subunit60LobeDeep)"}
                             stroke="#040D0A"
-                            strokeOpacity="0.68"
+                            strokeOpacity="0.12"
                             strokeWidth="0.95"
                             opacity={gr.opacity.toFixed(2)}
                           />
                         ))}
+                        <ellipse cx="392" cy="148" rx="210" ry="86" transform="rotate(-16 392 148)" fill="#F2F7F0" opacity="0.16" />
+                        <rect x="200" y="238" width="560" height="82" fill="#06120E" opacity="0.34" />
                         <path
                           d="M 274 236 Q 328 206, 368 144 M 396 122 Q 442 158, 436 206 M 536 116 Q 574 162, 616 178 M 628 228 Q 664 234, 702 224"
                           fill="none"
@@ -777,6 +780,8 @@ export function App() {
                       strokeOpacity="0.58"
                       strokeWidth="1.6"
                     />
+                    <path d={RIBOSOME_60S_SHELL_PATH} fill="none" stroke="#B9D8CC" strokeOpacity="0.5" strokeWidth="2" />
+                    <ellipse cx="400" cy="150" rx="170" ry="58" transform="rotate(-14 400 150)" fill="#EAF4EE" opacity="0.1" pointerEvents="none" />
                     {/* Organic E / P / A Pocket Ridges & Soft PTC Catalytic Glow */}
                     <ellipse cx="480" cy="236" rx="74" ry="42" fill="url(#ptcCatalysisGlow)" />
                     <path
@@ -807,19 +812,19 @@ export function App() {
                     {[
                       { cx: 342, y: 222, tx: 386, ty: 236, label: "E · 退出位" },
                       { cx: 422, y: 170, tx: 472, ty: 214, label: "P · 装配中心" },
-                      { cx: 612, y: 222, tx: 572, ty: 236, label: "A · 进位口" },
+                      { cx: 634, y: 214, tx: 572, ty: 236, label: "A · 进位口" },
                     ].map((pk) => (
                       <g key={pk.label}>
                         <line x1={pk.cx} y1={pk.y + 4} x2={pk.tx} y2={pk.ty} stroke="#99F6E4" strokeOpacity="0.52" strokeWidth="0.95" strokeDasharray="2 2" />
                         <circle cx={pk.tx} cy={pk.ty} r="2" fill="#99F6E4" fillOpacity="0.7" />
-                        <rect x={pk.cx - 33} y={pk.y - 12} width="66" height="16" rx="8" fill="#0B1815" fillOpacity="0.92" stroke="#4D9C89" strokeOpacity="0.68" strokeWidth="0.95" />
-                        <text x={pk.cx} y={pk.y - 0.8} textAnchor="middle" fill="#E2F7F0" fontFamily="PingFang SC, sans-serif" fontSize="9.2" fontWeight="600">
+                        <rect x={pk.cx - 39} y={pk.y - 13} width="78" height="18" rx="8" fill="#0B1815" fillOpacity="0.92" stroke="#4D9C89" strokeOpacity="0.68" strokeWidth="0.95" />
+                        <text x={pk.cx} y={pk.y - 0.8} textAnchor="middle" fill="#E2F7F0" fontFamily="PingFang SC, sans-serif" fontSize="10.6" fontWeight="600">
                           {pk.label}
                         </text>
                       </g>
                     ))}
 
-                    <text x="314" y="142" fill="#E2F7F0" fontFamily="PingFang SC, serif" fontSize="11.6" fontWeight="600" opacity="0.92">
+                    <text x="314" y="142" fill="#E2F7F0" fontFamily="PingFang SC, serif" fontSize="13.2" fontWeight="600" opacity="0.92">
                       60S 组装大亚基
                     </text>
                   </g>
@@ -842,7 +847,8 @@ export function App() {
                           transform={`rotate(${gr.rot} ${gr.cx.toFixed(1)} ${gr.cy.toFixed(1)})`}
                           fill={gr.tone === "light" ? "url(#subunit40LobeLight)" : gr.tone === "mid" ? "url(#subunit40LobeMid)" : "url(#subunit40LobeDeep)"}
                           stroke="#120A04"
-                          strokeWidth="1.2"
+                          strokeOpacity="0.35"
+                          strokeWidth="1"
                           opacity={gr.opacity}
                         />
                       ))}
@@ -858,11 +864,13 @@ export function App() {
                             transform={`rotate(${gr.rot} ${gr.cx.toFixed(1)} ${gr.cy.toFixed(1)})`}
                             fill={gr.tone === "light" ? "url(#subunit40LobeLight)" : gr.tone === "mid" ? "url(#subunit40LobeMid)" : "url(#subunit40LobeDeep)"}
                             stroke="#120904"
-                            strokeOpacity="0.68"
+                            strokeOpacity="0.12"
                             strokeWidth="0.95"
                             opacity={gr.opacity.toFixed(2)}
                           />
                         ))}
+                        <ellipse cx="420" cy="368" rx="190" ry="42" transform="rotate(-6 420 368)" fill="#FFF3DC" opacity="0.15" />
+                        <rect x="224" y="408" width="492" height="56" fill="#160B04" opacity="0.3" />
                         <path
                           d="M 284 366 Q 338 394, 412 396 M 474 374 Q 538 398, 608 378"
                           fill="none"
@@ -874,7 +882,8 @@ export function App() {
                         <path d="M 358 340 Q 480 358, 602 340" fill="none" stroke="#0F0702" strokeOpacity="0.64" strokeWidth="6" strokeLinecap="round" />
                       </g>
                     </g>
-                    <text x="462" y="428" textAnchor="middle" fill="#F2DEC0" fontFamily="PingFang SC, serif" fontSize="11.6" fontWeight="600" opacity="0.94">
+                    <path d={RIBOSOME_40S_SHELL_PATH} fill="none" stroke="#E8CDA4" strokeOpacity="0.45" strokeWidth="2" />
+                    <text x="462" y="428" textAnchor="middle" fill="#F2DEC0" fontFamily="PingFang SC, serif" fontSize="13.2" fontWeight="600" opacity="0.94">
                       40S 读码小亚基
                     </text>
                   </g>
@@ -967,8 +976,8 @@ export function App() {
                     </g>
                   </g>
 
-                  <rect x="64" y="352" width="164" height="19" rx="6" fill="#0E0B09" fillOpacity="0.86" stroke="#304C78" strokeOpacity="0.45" strokeWidth="0.8" />
-                  <text x="72" y="365" fill="#BFDBFE" fontFamily="PingFang SC, monospace" fontSize="9.8" fontWeight="600">
+                  <rect x="64" y="350" width="186" height="22" rx="6" fill="#0E0B09" fillOpacity="0.86" stroke="#304C78" strokeOpacity="0.45" strokeWidth="0.8" />
+                  <text x="73" y="365.5" fill="#BFDBFE" fontFamily="PingFang SC, monospace" fontSize="11" fontWeight="600">
                     mRNA 遗传密码带 (5′ → 3′ 推进)
                   </text>
 
@@ -1013,7 +1022,7 @@ export function App() {
                             trnaX: pTrnaX,
                             trnaY: pTrnaY,
                             trnaDeg: pTrnaDeg,
-                            scale: 0.86,
+                            scale: 1.04,
                             codonCenterX: pCodonX,
                             codonIsActive: pIndex === activeCodonIndex,
                             maxSnapPx: 10,
@@ -1038,7 +1047,7 @@ export function App() {
                           />
                         ))}
                         <g data-trna-site="p" transform={`translate(${pTrnaX.toFixed(2)}, ${pTrnaY}) rotate(${pTrnaDeg.toFixed(2)})`} opacity={pOpacity}>
-                          <RealisticTrnaMolecule codonCode={pCodon.code} scale={0.86} />
+                          <RealisticTrnaMolecule codonCode={pCodon.code} scale={1.04} />
                         </g>
                       </>
                     );
@@ -1053,7 +1062,7 @@ export function App() {
                             trnaX: incomingTrnaX,
                             trnaY: incomingTrnaY,
                             trnaDeg: trnaSwingDeg,
-                            scale: 0.9,
+                            scale: 1.08,
                             codonCenterX: aCodonX,
                             codonIsActive: true,
                             maxSnapPx: 12,
@@ -1085,7 +1094,7 @@ export function App() {
                         >
                           <RealisticTrnaMolecule
                             codonCode={activeCodon.code}
-                            scale={0.9}
+                            scale={1.08}
                             aaCode={activeCodon.aa || "AA"}
                             aaColor={activeCodon.color}
                           />
@@ -1161,7 +1170,7 @@ export function App() {
                     );
                   })}
                   {/* Adenine–Ribose–Triphosphate Docked PHYSICALLY Inside 60S Right Pocket (no standalone outside label) */}
-                  <g transform="translate(656, 266)">
+                  <g transform="translate(652, 264) scale(1.4)">
                     <ellipse cx="-2" cy="1" rx="22" ry="15" fill="#172420" fillOpacity="0.88" stroke="#36574C" strokeWidth="1" />
                     <circle cx="-9" cy="3" r="6.8" fill="#593718" stroke="#A67432" strokeWidth="1.1" />
                     <polygon points="0,-4 7,0 5,8 -4,8 -6,0" fill="#6E461F" stroke="#BF8B40" strokeWidth="1" />
@@ -1177,11 +1186,12 @@ export function App() {
                     ))}
                   </g>
 
+                  <text x="652" y="298" textAnchor="middle" fill="#F0D9A8" fontFamily="monospace" fontSize="11" fontWeight="700">ATP</text>
                   {/* 3-Domain Sculpted eRF1 Release Complex (N codon-sensor over UGA + M GGQ catalytic finger + C hinge) */}
                   {erf1Presence > 0.02 && (
                     <g
                       data-erf1-active="true"
-                      transform={`translate(${(546 - erf1Presence * 66).toFixed(1)}, ${(204 + erf1Presence * 64).toFixed(1)})`}
+                      transform={`translate(${(546 - erf1Presence * 66).toFixed(1)}, ${(204 + erf1Presence * 64).toFixed(1)}) scale(1.3)`}
                       opacity={erf1Presence}
                       filter="url(#bioDepthShadow)"
                     >

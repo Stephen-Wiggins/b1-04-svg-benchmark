@@ -104,21 +104,19 @@ export function buildPolypeptide3D(params: {
     if (timeSec < spawn) continue;
     const grow = Math.max(0.32, smoothstep(spawn, spawn + 0.35, timeSec));
 
-    // Tunnel progress: 0..1 as residue moves from PTC up through exit mouth (~y=102), then folds laterally into globular clump
-    const climbSteps = Math.min(1.38, Math.max(0, (timeSec - spawn) * 0.24) + (rawNodes.length === 0 ? 0 : 0.04));
-    const exitFrac = clamp01((i * 0.14 + climbSteps * 0.52) / 1.0);
-    const inTunnelPathY = -i * 11.5 - smoothstep(spawn, 6.6, timeSec) * 14;
-    // Once past tunnel crown (above -110), residues fold tightly into an asymmetric helical globular knot!
-    const foldPhase = Math.max(0, (i - 2.2) * 0.95 + timeSec * 0.35);
-    const foldClusterX = i >= 2 ? Math.cos(foldPhase + i * 1.4) * (10 + (i % 3) * 5.5) + 12 * smoothstep(2, 7, i) : Math.sin(i * 0.8) * 3.5;
-    const foldClusterY =
-      i <= 2
-        ? -24 * i - smoothstep(spawn, 6.6, timeSec) * 18
-        : -96 - Math.sin(foldPhase * 0.85 + i * 1.1) * 16 - (i - 3) * 6.5 - smoothstep(spawn, 6.6, timeSec) * 10;
+    // Residue travels from PTC up the exit tunnel, then settles into a folded arc
+    // cluster above the tunnel mouth (oldest residues fold left, newest stay near exit).
+    const foldTargets: [number, number][] = [
+      [-72, -106], [-44, -128], [-12, -142], [22, -136],
+      [44, -120], [56, -98], [40, -80], [14, -72],
+    ];
+    const [tx, ty] = foldTargets[i] ?? [14, -72];
+    const travel = smoothstep(spawn, spawn + 1.7, timeSec);
+    const foldPhase = i * 1.35;
     const p: Vec3 = {
-      x: foldClusterX * (0.45 + 0.55 * exitFrac) + 4,
-      y: Math.min(inTunnelPathY, foldClusterY) - releaseLiftPx * (0.85 + i * 0.06),
-      z: Math.sin(foldPhase * 1.2 + i * 1.7) * (8 + i * 1.5),
+      x: 4 + (tx - 4) * travel + Math.sin(travel * Math.PI) * -6,
+      y: -6 + (ty + 6) * travel - releaseLiftPx * (0.85 + i * 0.06),
+      z: Math.sin(foldPhase + i * 1.7) * (8 + i * 1.5),
     };
     // Keep strictly below top caption divider line (y=41)
     const clampedY = Math.max(-162, p.y);
@@ -126,7 +124,7 @@ export function buildPolypeptide3D(params: {
     const perspective = fov / Math.max(220, fov - p.z);
     const sx = anchorX + p.x * perspective;
     const sy = Math.max(54, anchorY + clampedY * perspective);
-    const radius = (11.8 + (i % 2 === 0 ? 1.4 : -0.4)) * perspective * (0.42 + 0.58 * grow);
+    const radius = (15.6 + (i % 2 === 0 ? 1.8 : -0.6)) * perspective * (0.42 + 0.58 * grow);
     const sideAngle = i * 2.35 + 0.6;
 
     rawNodes.push({
@@ -134,7 +132,7 @@ export function buildPolypeptide3D(params: {
       aa: codons[i].aa || "AA",
       code: codons[i].code,
       color: codons[i].color,
-      mineralColor: desaturateBioTone(codons[i].color, 0.74),
+      mineralColor: desaturateBioTone(codons[i].color, 0.42),
       sx,
       sy,
       zCam: p.z,
@@ -158,7 +156,7 @@ export function buildPolypeptide3D(params: {
       y1: a.sy,
       x2: b.sx,
       y2: b.sy,
-      width: 8.5 * scale,
+      width: 11.5 * scale,
       opacity: 0.92 * scale,
     });
   }
@@ -205,17 +203,17 @@ function generateCryoGranules(): { g60: CryoGranule[]; g40: CryoGranule[]; rim60
       rim60.push({
         cx,
         cy,
-        rx: 12 + rng() * 14,
-        ry: 9 + rng() * 11,
+        rx: 17 + rng() * 18,
+        ry: 13 + rng() * 14,
         rot: Math.round((rng() - 0.5) * 85),
         tone: cx < 490 && cy < 215 ? (rng() > 0.3 ? "light" : "mid") : rng() > 0.45 ? "mid" : "deep",
-        opacity: 0.95,
+        opacity: 0.72,
       });
     }
   }
 
   // Dense interior cryo-EM protein/rRNA granules for 60S
-  for (let i = 0; i < 130; i += 1) {
+  for (let i = 0; i < 82; i += 1) {
     const ang = Math.PI + rng() * Math.PI;
     const radFrac = 0.4 + rng() * 0.58;
     const cx = 468 + Math.cos(ang) * 238 * radFrac + (rng() - 0.5) * 16;
@@ -226,11 +224,11 @@ function generateCryoGranules(): { g60: CryoGranule[]; g40: CryoGranule[]; rim60
     g60.push({
       cx,
       cy,
-      rx: 7 + rng() * 13,
-      ry: 6 + rng() * 10,
+      rx: 13 + rng() * 20,
+      ry: 10 + rng() * 15,
       rot: Math.round((rng() - 0.5) * 90),
       tone: cx < 450 && cy < 220 ? (rng() > 0.28 ? "light" : "mid") : cx > 540 || cy > 250 ? "deep" : rng() > 0.5 ? "mid" : "deep",
-      opacity: 0.78 + rng() * 0.2,
+      opacity: 0.5 + rng() * 0.28,
     });
   }
 
@@ -247,16 +245,16 @@ function generateCryoGranules(): { g60: CryoGranule[]; g40: CryoGranule[]; rim60
       rim40.push({
         cx,
         cy,
-        rx: 11 + rng() * 13,
-        ry: 8 + rng() * 9,
+        rx: 16 + rng() * 16,
+        ry: 12 + rng() * 12,
         rot: Math.round((rng() - 0.5) * 75),
         tone: cy < 385 && cx < 490 ? "light" : cx < 540 ? "mid" : "deep",
-        opacity: 0.95,
+        opacity: 0.72,
       });
     }
   }
 
-  for (let i = 0; i < 95; i += 1) {
+  for (let i = 0; i < 58; i += 1) {
     const ang = rng() * Math.PI;
     const radFrac = 0.18 + rng() * 0.8;
     const cx = 460 + Math.cos(ang) * 204 * radFrac + (rng() - 0.5) * 14;
@@ -264,11 +262,11 @@ function generateCryoGranules(): { g60: CryoGranule[]; g40: CryoGranule[]; rim60
     g40.push({
       cx,
       cy,
-      rx: 7 + rng() * 12,
-      ry: 5.5 + rng() * 8.5,
+      rx: 12 + rng() * 18,
+      ry: 9 + rng() * 13,
       rot: Math.round((rng() - 0.5) * 85),
       tone: cy < 382 && cx < 460 ? (rng() > 0.3 ? "light" : "mid") : cy > 410 || cx > 545 ? "deep" : "mid",
-      opacity: 0.78 + rng() * 0.2,
+      opacity: 0.5 + rng() * 0.28,
     });
   }
 
@@ -297,7 +295,7 @@ export interface CytosolComplex {
 /** Dense Goodsell-style cytosolic macromolecular crowding filling left, right, upper & lower field depth. */
 function generateCytosolCrowding(): CytosolComplex[] {
   const rng = makeRng(330199);
-  const tones = ["#2B3A35", "#3E3226", "#2E3540", "#39303C", "#383B2E", "#443628", "#27333A"];
+  const tones = ["#3A4A42", "#4E4030", "#3E4652", "#4A3E4C", "#474A38", "#56432E", "#36454C"];
   const spots: [number, number, boolean][] = [
     // Left crowding zone
     [34, 86, true], [116, 74, true], [198, 92, true], [62, 138, false], [154, 132, false],
@@ -327,7 +325,7 @@ function generateCytosolCrowding(): CytosolComplex[] {
     lobe3y: (rng() - 0.5) * 18,
     lobe3r: 9 + rng() * 11,
     fill: tones[idx % tones.length],
-    opacity: farBlur ? 0.42 : 0.62,
+    opacity: farBlur ? 0.26 : 0.4,
     farBlur,
   }));
 }
