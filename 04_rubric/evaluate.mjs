@@ -634,6 +634,8 @@ async function run() {
         hudMatches: Boolean(active && hud.includes(active.code)),
       };
     });
+    const [specDl659] = await Promise.all([wrapPage.waitForEvent("download"), wrapPage.getByTestId("export-spec-btn").click()]);
+    const json659 = JSON.parse(fs.readFileSync(await specDl659.path(), "utf-8"));
     await wrapCtx.close();
 
     // 4.00s active PeptideBond
@@ -707,15 +709,39 @@ async function run() {
       preTerm659.stage === "Translocation" &&
       preTerm659.activeCode === "CAG" &&
       preTerm659.nearestCode === "CAG" &&
-      preTerm659.hudMatches;
+      preTerm659.hudMatches &&
+      Math.abs(json659.timeSec - 6.59) < 0.001 &&
+      json659.stage === "Translocation" &&
+      json659.activeCodon?.code === "CAG" &&
+      json659.activeCodon?.kind === "amino_acid";
 
-    // 6.60s Termination bookmark boundary: nearest-or-equal switches cleanly to UGA everywhere
+    // 6.60s Termination bookmark boundary: nearest-or-equal switches cleanly to UGA across SVG, HUD & exported JSON
     await page.locator('[data-stage-bookmark="Termination"]').click();
-    const term660Ok = await page.evaluate(() => {
+    const term660Dom = await page.evaluate(() => {
+      const svg = document.getElementById("main-biosynth-svg");
       const active = document.querySelectorAll('#main-biosynth-svg [data-codon-pill][data-active-codon="true"]');
       const hud = document.querySelector('[data-testid="hud-codon"]')?.textContent || "";
-      return active.length === 1 && active[0].getAttribute("data-codon-pill") === "UGA" && hud.includes("UGA");
+      return {
+        timeSec: svg?.getAttribute("data-time-sec"),
+        stage: svg?.getAttribute("data-stage"),
+        activeCount: active.length,
+        activeCode: active[0]?.getAttribute("data-codon-pill"),
+        hudMatches: hud.includes("UGA"),
+      };
     });
+    const [specDl660] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-spec-btn").click()]);
+    const json660 = JSON.parse(fs.readFileSync(await specDl660.path(), "utf-8"));
+    const term660Ok =
+      term660Dom.timeSec === "6.60" &&
+      term660Dom.stage === "Termination" &&
+      term660Dom.activeCount === 1 &&
+      term660Dom.activeCode === "UGA" &&
+      term660Dom.hudMatches &&
+      Math.abs(json660.timeSec - 6.6) < 0.001 &&
+      json660.stage === "Termination" &&
+      json660.activeCodon?.code === "UGA" &&
+      json660.activeCodon?.kind === "stop_codon" &&
+      json660.activeCodon?.releaseFactor === "eRF1";
 
     const codonContractOk =
       codonAlign32.ok &&
@@ -737,7 +763,7 @@ async function run() {
     record("V-06", redAttr === "true" && pulseAnimStopped, `reducedMotion=${redAttr}, pulseStopped=${pulseAnimStopped}`);
     record("F-10", redAttr === "true" && playDisabled, `disabled=${playDisabled}`);
     record("F-11", exp146.ok && exp400.ok && exp740.ok, `1.46=${exp146.ok}, 4.00=${exp400.ok}, 7.40=${exp740.ok}`);
-    record("F-12", codonContractOk, `3.20=${codonAlign32.svgMeta.code}@${codonAlign32.svgMeta.xCenter}, 5.00=${codonAlign50.svgMeta.code}@${codonAlign50.svgMeta.xCenter}, 6.59=${preTerm659.activeCode}/${preTerm659.nearestCode}, 6.60=UGA(${term660Ok}), 7.40=${codonAlign74.svgMeta.code}@${codonAlign74.svgMeta.xCenter}->eRF1`);
+    record("F-12", codonContractOk, `3.20=${codonAlign32.svgMeta.code}@${codonAlign32.svgMeta.xCenter}, 5.00=${codonAlign50.svgMeta.code}@${codonAlign50.svgMeta.xCenter}, 6.59=${preTerm659.activeCode}/${preTerm659.nearestCode}(json=${json659.activeCodon?.code}), 6.60=${term660Dom.timeSec}:${term660Dom.stage}:UGA(${term660Ok},json=${json660.activeCodon?.code}), 7.40=${codonAlign74.svgMeta.code}@${codonAlign74.svgMeta.xCenter}->eRF1`);
     record("F-14", mrnaMonotonicOk, `slide=${exp146.specJson.kinematics.mrnaSlidePx}->${exp400.specJson.kinematics.mrnaSlidePx}->${exp740.specJson.kinematics.mrnaSlidePx}`);
     record("Q-07", exp146.ok && exp400.ok && exp740.ok && exp740.ast.hasErf1, `7.40_hasErf1=${exp740.ast.hasErf1}`);
 
