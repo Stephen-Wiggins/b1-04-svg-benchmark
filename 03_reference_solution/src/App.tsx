@@ -3,6 +3,7 @@ import tokens from "./tokens.json";
 import seqData from "./translation_sequence.json";
 import {
   buildPolypeptide3D,
+  computeHBondBridges,
   EXIT_TUNNEL_BEADS,
   getAnticodonBases,
   getBaseStyle,
@@ -53,19 +54,18 @@ const DURATION = tokens.timeline.durationSec;
 function RealisticTrnaMolecule({
   codonCode,
   scale = 1,
-  showHBonds = false,
   aaCode,
   aaColor,
   strandGradId = "trnaStrandGrad",
 }: {
   codonCode: string;
   scale?: number;
-  showHBonds?: boolean;
   aaCode?: string | null;
   aaColor?: string;
   strandGradId?: string;
 }) {
   const antiBases = getAnticodonBases(codonCode);
+  const localPitch = 10 / scale;
   return (
     <g transform={`scale(${scale})`}>
       {/* Soft molecular volumetric mass under the folded L-RNA stems */}
@@ -117,15 +117,12 @@ function RealisticTrnaMolecule({
           </text>
         </g>
       )}
-      {/* 3 Distinct Anticodon Nucleobase Prongs + Hydrogen Bonds */}
+      {/* 3 Distinct Anticodon Nucleobase Prongs aligned to exact 10px stage codon pitch */}
       {antiBases.map((bs, bi) => {
-        const bx = (bi - 1) * 9;
+        const bx = (bi - 1) * localPitch;
         return (
-          <g key={`anticodon-${bi}`} transform={`translate(${bx}, 32)`}>
+          <g key={`anticodon-${bi}`} transform={`translate(${bx.toFixed(2)}, 32)`}>
             <rect x="-2.4" y="0" width="4.8" height="9.5" rx="2" fill={bs.fill} stroke={bs.rim} strokeWidth="0.9" />
-            {showHBonds && (
-              <line x1="0" y1="11" x2="0" y2="20" stroke="#FDE68A" strokeOpacity="0.8" strokeWidth="1.3" strokeDasharray="1.8 2" />
-            )}
           </g>
         );
       })}
@@ -1015,29 +1012,101 @@ export function App() {
                 >
                   <rect x="496" y="80" width="176" height="190" fill="transparent" />
 
-                  {/* Docked P-site Folded L-Helix tRNA holding nascent peptide root */}
-                  {timeSec >= 0.35 && timeSec < 7.2 && (
-                    <g transform={`translate(432, 268) rotate(${(trnaSwingDeg * 0.2).toFixed(2)})`} opacity={1 - smoothstep(6.6, 7.2, timeSec)}>
-                      <RealisticTrnaMolecule codonCode={CODING_CODONS[Math.max(0, activeCodonIndex - 1)]?.code ?? "AUG"} scale={0.86} showHBonds={true} />
-                    </g>
-                  )}
+                  {/* Docked P-site Folded L-Helix tRNA holding nascent peptide root & exact stage-space H-bond bridges */}
+                  {(() => {
+                    if (timeSec < 0.35 || timeSec >= 7.2) return null;
+                    const pIndex = Math.max(0, activeCodonIndex - 1);
+                    const pCodon = CODING_CODONS[pIndex] ?? CODING_CODONS[0];
+                    const pCodonX = 310 + pIndex * 62 + mrnaSlidePx;
+                    const pTrnaX = 418 - smoothstep(6.6, 7.2, timeSec) * 26;
+                    const pTrnaY = 268;
+                    const pTrnaDeg = trnaSwingDeg * 0.15;
+                    const pOpacity = 1 - smoothstep(6.6, 7.2, timeSec);
+                    const pBridges =
+                      timeSec < 6.55
+                        ? computeHBondBridges({
+                            trnaX: pTrnaX,
+                            trnaY: pTrnaY,
+                            trnaDeg: pTrnaDeg,
+                            scale: 0.86,
+                            codonCenterX: pCodonX,
+                            codonIsActive: pIndex === activeCodonIndex,
+                            maxSnapPx: 10,
+                            opacity: pOpacity * 0.9,
+                          })
+                        : [];
+                    return (
+                      <>
+                        {pBridges.map((hb) => (
+                          <line
+                            key={`phb-${hb.index}`}
+                            data-hbond-site="p"
+                            data-hbond-pair={hb.index}
+                            x1={hb.x1.toFixed(2)}
+                            y1={hb.y1.toFixed(2)}
+                            x2={hb.x2.toFixed(2)}
+                            y2={hb.y2.toFixed(2)}
+                            stroke="#FDE68A"
+                            strokeOpacity={hb.opacity.toFixed(2)}
+                            strokeWidth="1.35"
+                            strokeDasharray="1.8 2"
+                          />
+                        ))}
+                        <g transform={`translate(${pTrnaX.toFixed(2)}, ${pTrnaY}) rotate(${pTrnaDeg.toFixed(2)})`} opacity={pOpacity}>
+                          <RealisticTrnaMolecule codonCode={pCodon.code} scale={0.86} />
+                        </g>
+                      </>
+                    );
+                  })()}
 
-                  {/* Incoming / A-site Docking Folded L-Helix tRNA with base-pair rungs & amino acid cluster */}
-                  {incomingTrnaOpacity > 0.02 && (
-                    <g
-                      transform={`translate(${incomingTrnaX.toFixed(1)}, ${incomingTrnaY.toFixed(1)}) rotate(${trnaSwingDeg.toFixed(2)})`}
-                      opacity={incomingTrnaOpacity}
-                      filter="url(#bioDepthShadow)"
-                    >
-                      <RealisticTrnaMolecule
-                        codonCode={activeCodon.code}
-                        scale={0.9}
-                        showHBonds={currentStage.id === "PeptideBond" || currentStage.id === "Docking"}
-                        aaCode={activeCodon.aa || "AA"}
-                        aaColor={activeCodon.color}
-                      />
-                    </g>
-                  )}
+                  {/* Incoming / A-site Docking Folded L-Helix tRNA with base-pair rungs & exact stage-space H-bond bridges */}
+                  {incomingTrnaOpacity > 0.02 && (() => {
+                    const aCodonX = 310 + activeCodonIndex * 62 + mrnaSlidePx;
+                    const aBridges =
+                      timeSec < 6.55 && (currentStage.id === "PeptideBond" || currentStage.id === "Translocation" || currentStage.id === "Docking")
+                        ? computeHBondBridges({
+                            trnaX: incomingTrnaX,
+                            trnaY: incomingTrnaY,
+                            trnaDeg: trnaSwingDeg,
+                            scale: 0.9,
+                            codonCenterX: aCodonX,
+                            codonIsActive: true,
+                            maxSnapPx: 12,
+                            opacity: incomingTrnaOpacity * 0.9,
+                          })
+                        : [];
+                    return (
+                      <>
+                        {aBridges.map((hb) => (
+                          <line
+                            key={`ahb-${hb.index}`}
+                            data-hbond-site="a"
+                            data-hbond-pair={hb.index}
+                            x1={hb.x1.toFixed(2)}
+                            y1={hb.y1.toFixed(2)}
+                            x2={hb.x2.toFixed(2)}
+                            y2={hb.y2.toFixed(2)}
+                            stroke="#93C5FD"
+                            strokeOpacity={hb.opacity.toFixed(2)}
+                            strokeWidth="1.35"
+                            strokeDasharray="1.8 2"
+                          />
+                        ))}
+                        <g
+                          transform={`translate(${incomingTrnaX.toFixed(1)}, ${incomingTrnaY.toFixed(1)}) rotate(${trnaSwingDeg.toFixed(2)})`}
+                          opacity={incomingTrnaOpacity}
+                          filter="url(#bioDepthShadow)"
+                        >
+                          <RealisticTrnaMolecule
+                            codonCode={activeCodon.code}
+                            scale={0.9}
+                            aaCode={activeCodon.aa || "AA"}
+                            aaColor={activeCodon.color}
+                          />
+                        </g>
+                      </>
+                    );
+                  })()}
 
                   {/* Depth-Sorted 3D Space-Filling Polypeptide Helix Sprouting Through 60S Exit Tunnel */}
                   <g data-polypeptide-chain="true">

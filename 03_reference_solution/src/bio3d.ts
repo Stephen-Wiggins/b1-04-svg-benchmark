@@ -255,3 +255,56 @@ export function getAnticodonBases(codonCode: string): [BaseStyle, BaseStyle, Bas
   const b2 = getBaseStyle(getBaseStyle(letters[2] ?? "G").complement);
   return [b0, b1, b2];
 }
+
+export interface HBondBridge {
+  index: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  opacity: number;
+}
+
+/**
+ * Computes exact SVG stage-coordinate hydrogen-bond lines between transformed tRNA
+ * anticodon prong tips (with uniform 10px world spacing) and mRNA nucleobase tops.
+ * Returns empty when the tRNA shifts beyond pairing tolerance.
+ */
+export function computeHBondBridges(params: {
+  trnaX: number;
+  trnaY: number;
+  trnaDeg: number;
+  scale: number;
+  codonCenterX: number;
+  codonIsActive: boolean;
+  maxSnapPx?: number;
+  opacity?: number;
+}): HBondBridge[] {
+  const { trnaX, trnaY, trnaDeg, scale, codonCenterX, codonIsActive, maxSnapPx = 10, opacity = 0.88 } = params;
+  const dist = Math.abs(trnaX - codonCenterX);
+  if (dist > maxSnapPx || opacity <= 0.02) return [];
+
+  const rad = (trnaDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const fade = opacity * (1 - smoothstep(maxSnapPx * 0.55, maxSnapPx, dist));
+  if (fade <= 0.02) return [];
+
+  const mrnaTipY = codonIsActive ? 305 : 308;
+  const localTipY = 41.5 * scale;
+
+  return [0, 1, 2].map((i) => {
+    const worldDx = (i - 1) * 10;
+    const x1 = trnaX + worldDx * cos - localTipY * sin;
+    const y1 = trnaY + worldDx * sin + localTipY * cos;
+    const x2 = codonCenterX + worldDx;
+    return {
+      index: i,
+      x1,
+      y1,
+      x2,
+      y2: mrnaTipY,
+      opacity: fade,
+    };
+  });
+}
