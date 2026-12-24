@@ -122,7 +122,17 @@ function RealisticTrnaMolecule({
         const bx = (bi - 1) * localPitch;
         return (
           <g key={`anticodon-${bi}`} transform={`translate(${bx.toFixed(2)}, 32)`}>
-            <rect x="-2.4" y="0" width="4.8" height="9.5" rx="2" fill={bs.fill} stroke={bs.rim} strokeWidth="0.9" />
+            <rect
+              data-anticodon-prong={bi}
+              x="-2.4"
+              y="0"
+              width="4.8"
+              height="9.5"
+              rx="2"
+              fill={bs.fill}
+              stroke={bs.rim}
+              strokeWidth="0.9"
+            />
           </g>
         );
       })}
@@ -348,8 +358,8 @@ export function App() {
     [
       { t: 0.0, v: 204 },
       { t: 1.5, v: 244 },
-      { t: 3.2, v: 278 },
-      { t: 5.0, v: 278 },
+      { t: 3.2, v: 266 },
+      { t: 5.0, v: 266 },
       { t: 6.6, v: 256 },
       { t: 8.0, v: 222 },
     ],
@@ -947,6 +957,7 @@ export function App() {
                               return (
                                 <g key={`${cd.code}-b-${li}`}>
                                   <rect
+                                    data-mrna-base={li}
                                     x={bx - 3}
                                     y={isActivePill ? -23 : -20}
                                     width="6"
@@ -1052,7 +1063,7 @@ export function App() {
                             strokeDasharray="1.8 2"
                           />
                         ))}
-                        <g transform={`translate(${pTrnaX.toFixed(2)}, ${pTrnaY}) rotate(${pTrnaDeg.toFixed(2)})`} opacity={pOpacity}>
+                        <g data-trna-site="p" transform={`translate(${pTrnaX.toFixed(2)}, ${pTrnaY}) rotate(${pTrnaDeg.toFixed(2)})`} opacity={pOpacity}>
                           <RealisticTrnaMolecule codonCode={pCodon.code} scale={0.86} />
                         </g>
                       </>
@@ -1093,6 +1104,7 @@ export function App() {
                           />
                         ))}
                         <g
+                          data-trna-site="a"
                           transform={`translate(${incomingTrnaX.toFixed(1)}, ${incomingTrnaY.toFixed(1)}) rotate(${trnaSwingDeg.toFixed(2)})`}
                           opacity={incomingTrnaOpacity}
                           filter="url(#bioDepthShadow)"

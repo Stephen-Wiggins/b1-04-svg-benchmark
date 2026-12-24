@@ -686,23 +686,59 @@ async function run() {
     const codonAlign32 = await verifyCodonAlignment(3.2, "CGC");
     const codonAlign50 = await verifyCodonAlignment(5.0, "GAA");
 
-    // #1250 Verify at 5.00s that the 3 P-site H-bonds align directly onto UGG bases (preceding GAA)
+    // #1250 & #1254 Full CTM (x, y) verification at 5.00s for BOTH P-site (UGG) and A-site (GAA) H-bond endpoints
     const hbondAlign50 = await page.evaluate(() => {
       const svg = document.getElementById("main-biosynth-svg");
-      const sr = svg.getBoundingClientRect();
-      const lines = Array.from(svg.querySelectorAll('[data-hbond-site="p"]')).map((el) => ({
-        pair: Number(el.getAttribute("data-hbond-pair")),
-        x1: Number(el.getAttribute("x1")),
-        x2: Number(el.getAttribute("x2")),
-      })).sort((a, b) => a.pair - b.pair);
-      const uggBases = Array.from(svg.querySelectorAll('[data-codon-pill="UGG"] rect[height="14"], [data-codon-pill="UGG"] rect[height="17"]')).map((r) => {
-        const br = r.getBoundingClientRect();
-        return ((br.left + br.right) / 2 - sr.left) * (960 / sr.width);
-      }).sort((a, b) => a - b);
-      if (lines.length !== 3 || uggBases.length !== 3) return { ok: false, lines: lines.length, bases: uggBases.length, maxErr: 999 };
-      const errs = lines.map((ln, idx) => Math.max(Math.abs(ln.x2 - uggBases[idx]), Math.abs(ln.x1 - ln.x2)));
-      const maxErr = Math.max(...errs);
-      return { ok: maxErr <= 1.5, maxErr: Number(maxErr.toFixed(2)), uggX: uggBases.map((v) => Number(v.toFixed(1))) };
+      const rootInv = svg.getScreenCTM().inverse();
+      const toSvgPt = (el, lx, ly) => {
+        const pt = svg.createSVGPoint();
+        pt.x = lx;
+        pt.y = ly;
+        return pt.matrixTransform(rootInv.multiply(el.getScreenCTM()));
+      };
+      const checkSite = (site, codonCode) => {
+        const lines = Array.from(svg.querySelectorAll(`[data-hbond-site="${site}"]`))
+          .map((el) => ({
+            pair: Number(el.getAttribute("data-hbond-pair")),
+            x1: Number(el.getAttribute("x1")),
+            y1: Number(el.getAttribute("y1")),
+            x2: Number(el.getAttribute("x2")),
+            y2: Number(el.getAttribute("y2")),
+          }))
+          .sort((a, b) => a.pair - b.pair);
+        const prongs = Array.from(svg.querySelectorAll(`[data-trna-site="${site}"] [data-anticodon-prong]`))
+          .map((el) => ({
+            idx: Number(el.getAttribute("data-anticodon-prong")),
+            pt: toSvgPt(el, 0, Number(el.getAttribute("height"))),
+          }))
+          .sort((a, b) => a.idx - b.idx);
+        const bases = Array.from(svg.querySelectorAll(`[data-codon-pill="${codonCode}"] [data-mrna-base]`))
+          .map((el) => ({
+            idx: Number(el.getAttribute("data-mrna-base")),
+            pt: toSvgPt(el, Number(el.getAttribute("x")) + Number(el.getAttribute("width")) / 2, Number(el.getAttribute("y"))),
+          }))
+          .sort((a, b) => a.idx - b.idx);
+        if (lines.length !== 3 || prongs.length !== 3 || bases.length !== 3) {
+          return { ok: false, maxErr: 999, counts: `${lines.length}/${prongs.length}/${bases.length}` };
+        }
+        let maxErr = 0;
+        for (let i = 0; i < 3; i += 1) {
+          const ln = lines[i];
+          const pr = prongs[i].pt;
+          const bs = bases[i].pt;
+          const endErr = Math.max(Math.hypot(ln.x1 - pr.x, ln.y1 - pr.y), Math.hypot(ln.x2 - bs.x, ln.y2 - bs.y));
+          maxErr = Math.max(maxErr, endErr);
+        }
+        return { ok: maxErr <= 0.6, maxErr: Number(maxErr.toFixed(2)) };
+      };
+      const pSite = checkSite("p", "UGG");
+      const aSite = checkSite("a", "GAA");
+      return {
+        ok: pSite.ok && aSite.ok,
+        maxErr: Number(Math.max(pSite.maxErr, aSite.maxErr).toFixed(2)),
+        pMaxErr: pSite.maxErr,
+        aMaxErr: aSite.maxErr,
+      };
     });
 
     const codonAlign74 = await verifyCodonAlignment(7.4, "UGA");
@@ -786,7 +822,7 @@ async function run() {
     record("V-06", redAttr === "true" && pulseAnimStopped, `reducedMotion=${redAttr}, pulseStopped=${pulseAnimStopped}`);
     record("F-10", redAttr === "true" && playDisabled, `disabled=${playDisabled}`);
     record("F-11", exp146.ok && exp400.ok && exp740.ok, `1.46=${exp146.ok}, 4.00=${exp400.ok}, 7.40=${exp740.ok}`);
-    record("F-12", codonContractOk, `3.20=${codonAlign32.svgMeta.code}@${codonAlign32.svgMeta.xCenter}, 5.00=${codonAlign50.svgMeta.code}@${codonAlign50.svgMeta.xCenter}(hbMaxErr=${hbondAlign50.maxErr}), 6.59=${preTerm659.activeCode}/${preTerm659.nearestCode}(json=${json659.activeCodon?.code}), 6.60=${term660Dom.timeSec}:${term660Dom.stage}:UGA(${term660Ok},json=${json660.activeCodon?.code}), 7.40=${codonAlign74.svgMeta.code}@${codonAlign74.svgMeta.xCenter}->eRF1(hb=${hbondHidden74 ? "hidden" : "shown"})`);
+    record("F-12", codonContractOk, `3.20=${codonAlign32.svgMeta.code}@${codonAlign32.svgMeta.xCenter}, 5.00=${codonAlign50.svgMeta.code}@${codonAlign50.svgMeta.xCenter}(ctmMaxErr:P=${hbondAlign50.pMaxErr},A=${hbondAlign50.aMaxErr}), 6.59=${preTerm659.activeCode}/${preTerm659.nearestCode}(json=${json659.activeCodon?.code}), 6.60=${term660Dom.timeSec}:${term660Dom.stage}:UGA(${term660Ok},json=${json660.activeCodon?.code}), 7.40=${codonAlign74.svgMeta.code}@${codonAlign74.svgMeta.xCenter}->eRF1(hb=${hbondHidden74 ? "hidden" : "shown"})`);
     record("F-14", mrnaMonotonicOk, `slide=${exp146.specJson.kinematics.mrnaSlidePx}->${exp400.specJson.kinematics.mrnaSlidePx}->${exp740.specJson.kinematics.mrnaSlidePx}`);
     record("Q-07", exp146.ok && exp400.ok && exp740.ok && exp740.ast.hasErf1, `7.40_hasErf1=${exp740.ast.hasErf1}`);
 
