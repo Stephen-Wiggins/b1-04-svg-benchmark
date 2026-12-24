@@ -221,33 +221,56 @@ async function run() {
       );
     });
 
-    const craneSmoothOk = await page.evaluate(() => {
+    const craneSmoothStats = await page.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      let attrsValid = true;
       const sampleAt = (v) => {
         setter.call(el, String(v));
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
         const crane = document.querySelector('[data-hotspot="crane"]');
-        return {
-          wing: Number(crane?.getAttribute("data-crane-wing-deg") || 0),
-          neck: Number(crane?.getAttribute("data-crane-neck-deg") || 0),
-        };
+        if (!crane || !crane.hasAttribute("data-crane-wing-deg") || !crane.hasAttribute("data-crane-neck-deg")) {
+          attrsValid = false;
+          return { wing: NaN, neck: NaN };
+        }
+        const wing = Number(crane.getAttribute("data-crane-wing-deg"));
+        const neck = Number(crane.getAttribute("data-crane-neck-deg"));
+        if (!Number.isFinite(wing) || !Number.isFinite(neck)) attrsValid = false;
+        return { wing, neck };
       };
-      const pairs = [
-        [1.3, 1.4],
-        [2.9, 3.0],
-        [5.1, 5.2],
-        [6.7, 6.8],
-      ];
-      let maxJump = 0;
-      for (const [a, b] of pairs) {
-        const s1 = sampleAt(a);
-        const s2 = sampleAt(b);
-        maxJump = Math.max(maxJump, Math.abs(s2.wing - s1.wing), Math.abs(s2.neck - s1.neck));
+      const boundaries = [1.4, 3.0, 5.2, 6.8];
+      let maxStepDelta = 0;
+      let maxVelJump = 0;
+      for (const b of boundaries) {
+        const sL = sampleAt(Number((b - 0.1).toFixed(1)));
+        const sM = sampleAt(b);
+        const sR = sampleAt(Number((b + 0.1).toFixed(1)));
+        maxStepDelta = Math.max(
+          maxStepDelta,
+          Math.abs(sM.wing - sL.wing),
+          Math.abs(sR.wing - sM.wing),
+          Math.abs(sM.neck - sL.neck),
+          Math.abs(sR.neck - sM.neck),
+        );
+        const vWingL = (sM.wing - sL.wing) / 0.1;
+        const vWingR = (sR.wing - sM.wing) / 0.1;
+        const vNeckL = (sM.neck - sL.neck) / 0.1;
+        const vNeckR = (sR.neck - sM.neck) / 0.1;
+        maxVelJump = Math.max(maxVelJump, Math.abs(vWingR - vWingL), Math.abs(vNeckR - vNeckL));
       }
+      // Verify full-timeline dynamic motion span (prevents constant/zero-fallback passes)
+      const allWings = [];
+      const allNecks = [];
+      for (let t = 0; t <= 8.0 + 1e-6; t += 0.4) {
+        const s = sampleAt(Number(t.toFixed(1)));
+        allWings.push(s.wing);
+        allNecks.push(s.neck);
+      }
+      const wingSpan = Math.max(...allWings) - Math.min(...allWings);
+      const neckSpan = Math.max(...allNecks) - Math.min(...allNecks);
       sampleAt(4.0);
-      return maxJump;
+      return { attrsValid, maxStepDelta, maxVelJump, wingSpan, neckSpan };
     });
     const is3DSceneOk = await page.evaluate(() => {
       const cab = Boolean(document.querySelector('#main-luminabox-svg [data-3d-cabinet="true"]'));
@@ -257,7 +280,14 @@ async function run() {
 
     record("V-02", Boolean(hudTime && hudLayers && hudWing), `${hudTime}/${hudWing}/${hudLayers}`);
     record("V-03", (await page.locator("#main-luminabox-svg").count()) === 1 && noSvgOverlap && is3DSceneOk.cab && is3DSceneOk.facets >= 18, `svgPresent=true, noLabelOverlap=${noSvgOverlap}, cab3D=${is3DSceneOk.cab}, craneFacets=${is3DSceneOk.facets}`);
-    record("V-04", combTineCount === 12 && craneSmoothOk <= 6.5, `combTines=${combTineCount}, maxStageStepDelta=${craneSmoothOk.toFixed(2)}deg`);
+    const v04Ok =
+      combTineCount === 12 &&
+      craneSmoothStats.attrsValid &&
+      craneSmoothStats.wingSpan >= 20 &&
+      craneSmoothStats.neckSpan >= 15 &&
+      craneSmoothStats.maxStepDelta <= 6.5 &&
+      craneSmoothStats.maxVelJump <= 85;
+    record("V-04", v04Ok, `combTines=${combTineCount}, attrsValid=${craneSmoothStats.attrsValid}, span=${craneSmoothStats.wingSpan.toFixed(1)}/${craneSmoothStats.neckSpan.toFixed(1)}, maxStep=${craneSmoothStats.maxStepDelta.toFixed(2)}deg, maxVelJump=${craneSmoothStats.maxVelJump.toFixed(1)}deg/s`);
     record("V-05", hasHotspotPulse && dimCountInit === 0 && dimCountSpotlight === 3 && Boolean(focusCalloutInit?.includes("音筒钢梳")), `pulse=${hasHotspotPulse}, calmInit=${dimCountInit}, spotlightDim=${dimCountSpotlight}, callout=${focusCalloutInit}`);
     record("V-08", inspBorderInit.includes("154, 91, 37") && hasMiniSvg && liveChipsInit === 3, `border=${inspBorderInit}, miniSvg=${hasMiniSvg}, specRows=${liveChipsInit}`);
     record("V-09", (await page.locator("[data-stage-bookmark]").count()) === 5, "5 stage bookmarks present");
@@ -436,6 +466,49 @@ async function run() {
     // Clicking stage bookmark or hotspot during playback stops old playback & pauses cleanly at target stage start,
     // holds at target time, and clicking Play resumes smoothly from that target point!
     await wrapPage.locator('[data-speed-btn="1"]').click();
+    // Fine 16ms boundary C1 angular-velocity continuity probe right across all 4 stage boundaries (#1223)
+    let microC1Ok = true;
+    let maxMicroVelJump = 0;
+    for (const b of [1.4, 3.0, 5.2, 6.8]) {
+      await wrapPage.evaluate((startSec) => {
+        const el = document.getElementById("timeline-scrubber");
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+        setter.call(el, String(startSec));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, Number((b - 0.1).toFixed(1)));
+      await wrapPage.getByTestId("play-pause-btn").click();
+      await wrapPage.clock.runFor(84); // lands right before boundary (b - 0.016s)
+      const readSample = () =>
+        wrapPage.evaluate(() => {
+          const svg = document.getElementById("main-luminabox-svg");
+          const crane = document.querySelector('[data-hotspot="crane"]');
+          return {
+            t: Number(svg?.getAttribute("data-time-sec")),
+            wing: Number(crane?.getAttribute("data-crane-wing-deg")),
+            neck: Number(crane?.getAttribute("data-crane-neck-deg")),
+          };
+        });
+      const pL = await readSample();
+      await wrapPage.clock.fastForward(16);
+      const pM = await readSample();
+      await wrapPage.clock.fastForward(16);
+      const pR = await readSample();
+      await wrapPage.getByTestId("play-pause-btn").click();
+      const dt1 = pM.t - pL.t;
+      const dt2 = pR.t - pM.t;
+      if (!Number.isFinite(dt1) || !Number.isFinite(dt2) || dt1 <= 0 || dt2 <= 0) {
+        microC1Ok = false;
+      } else {
+        const vJumpW = Math.abs((pR.wing - pM.wing) / dt2 - (pM.wing - pL.wing) / dt1);
+        const vJumpN = Math.abs((pR.neck - pM.neck) / dt2 - (pM.neck - pL.neck) / dt1);
+        maxMicroVelJump = Math.max(maxMicroVelJump, vJumpW, vJumpN);
+        if (Math.abs(pM.wing - pL.wing) > 2.5 || Math.abs(pR.wing - pM.wing) > 2.5 || vJumpW > 30 || vJumpN > 20) {
+          microC1Ok = false;
+        }
+      }
+    }
+
     await wrapPage.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
@@ -451,6 +524,19 @@ async function run() {
     const stageBtnAfterBookmark = await wrapPage.getByTestId("play-pause-btn").textContent();
     await wrapPage.clock.runFor(500);
     const stageAtPaused500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+
+    // #1223 Combined Option A + C check: if paused by Option A jump, hiding & returning tab MUST stay paused at 5.20s!
+    await wrapPage.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+    });
+    await wrapPage.clock.runFor(400);
+    const playingAfterPausedTabReturn = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-playing");
+    const secAfterPausedTabReturn = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+
     await wrapPage.getByTestId("play-pause-btn").click(); // manual resume from HarmonicBloom 5.20s
     await wrapPage.clock.runFor(500);
     const stageAt500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
@@ -585,6 +671,8 @@ async function run() {
       Math.abs(stagePreSec - 1.3) < 0.15 &&
       Math.abs(stageAt0 - 5.2) <= 0.05 &&
       Math.abs(stageAtPaused500 - 5.2) <= 0.01 &&
+      playingAfterPausedTabReturn === "false" &&
+      Math.abs(secAfterPausedTabReturn - 5.2) <= 0.01 &&
       stageBtnAfterBookmark === "播放动画" &&
       Math.abs(stageAt500 - 5.7) <= 0.15;
 
@@ -595,7 +683,7 @@ async function run() {
       hsBtnAfter === "播放动画" &&
       Math.abs(hsAt500 - 1.9) <= 0.15;
 
-    record("F-05", windStage === "WindUp" && cadStage === "Cadence" && boundariesOk && liveBookmarkOk, `${windStage}->${cadStage}, boundariesOk=${boundariesOk}, liveSwitch=${stagePreSec}->${stageAt0}->${stageAt500}(play=${liveBookmarkOk})`);
+    record("F-05", windStage === "WindUp" && cadStage === "Cadence" && boundariesOk && liveBookmarkOk && microC1Ok, `${windStage}->${cadStage}, boundariesOk=${boundariesOk}, liveSwitch=${stagePreSec}->${stageAt0}->${stageAt500}(play=${liveBookmarkOk}), microC1=${microC1Ok}(${maxMicroVelJump.toFixed(1)}deg/s)`);
     record("Q-03", windStage === "WindUp" && windNotes === "0 / 16", `${windStage}/${windNotes}`);
     record("Q-04", cadStage === "Cadence" && cadNotes === "14 / 16", `${cadStage}/${cadNotes}`);
     record("F-14", gearRatioOk, `48T:${a48W.toFixed(1)}->${a48C.toFixed(1)}, 16T:${a16C.toFixed(1)}, 32T:${a32C.toFixed(1)}`);
