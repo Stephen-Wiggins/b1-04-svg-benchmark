@@ -221,9 +221,43 @@ async function run() {
       );
     });
 
+    const craneSmoothOk = await page.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      const sampleAt = (v) => {
+        setter.call(el, String(v));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        const crane = document.querySelector('[data-hotspot="crane"]');
+        return {
+          wing: Number(crane?.getAttribute("data-crane-wing-deg") || 0),
+          neck: Number(crane?.getAttribute("data-crane-neck-deg") || 0),
+        };
+      };
+      const pairs = [
+        [1.3, 1.4],
+        [2.9, 3.0],
+        [5.1, 5.2],
+        [6.7, 6.8],
+      ];
+      let maxJump = 0;
+      for (const [a, b] of pairs) {
+        const s1 = sampleAt(a);
+        const s2 = sampleAt(b);
+        maxJump = Math.max(maxJump, Math.abs(s2.wing - s1.wing), Math.abs(s2.neck - s1.neck));
+      }
+      sampleAt(4.0);
+      return maxJump;
+    });
+    const is3DSceneOk = await page.evaluate(() => {
+      const cab = Boolean(document.querySelector('#main-luminabox-svg [data-3d-cabinet="true"]'));
+      const facets = document.querySelectorAll('#main-luminabox-svg [data-crane-face]').length;
+      return { cab, facets };
+    });
+
     record("V-02", Boolean(hudTime && hudLayers && hudWing), `${hudTime}/${hudWing}/${hudLayers}`);
-    record("V-03", (await page.locator("#main-luminabox-svg").count()) === 1 && noSvgOverlap, `svgPresent=true, noLabelOverlap=${noSvgOverlap}`);
-    record("V-04", combTineCount === 12, `combTines=${combTineCount}`);
+    record("V-03", (await page.locator("#main-luminabox-svg").count()) === 1 && noSvgOverlap && is3DSceneOk.cab && is3DSceneOk.facets >= 18, `svgPresent=true, noLabelOverlap=${noSvgOverlap}, cab3D=${is3DSceneOk.cab}, craneFacets=${is3DSceneOk.facets}`);
+    record("V-04", combTineCount === 12 && craneSmoothOk <= 6.5, `combTines=${combTineCount}, maxStageStepDelta=${craneSmoothOk.toFixed(2)}deg`);
     record("V-05", hasHotspotPulse && dimCountInit === 0 && dimCountSpotlight === 3 && Boolean(focusCalloutInit?.includes("音筒钢梳")), `pulse=${hasHotspotPulse}, calmInit=${dimCountInit}, spotlightDim=${dimCountSpotlight}, callout=${focusCalloutInit}`);
     record("V-08", inspBorderInit.includes("154, 91, 37") && hasMiniSvg && liveChipsInit === 3, `border=${inspBorderInit}, miniSvg=${hasMiniSvg}, specRows=${liveChipsInit}`);
     record("V-09", (await page.locator("[data-stage-bookmark]").count()) === 5, "5 stage bookmarks present");
@@ -356,13 +390,52 @@ async function run() {
     const speed2LapOk = Math.abs(parseFloat((time2xWrapTxt || "0").split("s")[0]) - 0.5) <= 0.15 && Math.abs(parseFloat((time2xMultiLapTxt || "0").split("s")[0]) - 1.5) <= 0.35;
     const pauseHoldOk = timeAtPause === timeAfterPauseWait;
 
-    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk, `1x600ms=${time1x}, before=${beforeWrapSvgSec}->after=${afterWrapSvgSec}(exact=${exactWrapOk}), laps=${timeLap1Txt}->${timeLap2Txt}, pause=${timeAtPause}->${timeAfterPauseWait}`);
+    // #1220 Option C: Browser tab switch (visibilitychange) auto-pause + audio stop, then auto-resume on return
+    await wrapPage.locator('[data-speed-btn="1"]').click();
+    await wrapPage.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "3.1");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await wrapPage.getByTestId("play-pause-btn").click();
+    await wrapPage.clock.runFor(100); // crosses 3.15s note -> live audio + playing at ~3.19s
+    const visPreSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    const visOscBefore = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
+    await wrapPage.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const visPausedState = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-playing");
+    const visOscAfterHide = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
+    await wrapPage.clock.runFor(500);
+    const visHeldSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    await wrapPage.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+    });
+    const visResumedState = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-playing");
+    await wrapPage.clock.runFor(400);
+    const visAfterReturnSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    await wrapPage.getByTestId("play-pause-btn").click();
+    const tabVisibilityOk =
+      visOscBefore > 0 &&
+      visPausedState === "false" &&
+      visOscAfterHide === 0 &&
+      Math.abs(visHeldSec - visPreSec) < 0.001 &&
+      visResumedState === "true" &&
+      Math.abs(visAfterReturnSec - (visHeldSec + 0.4)) <= 0.1;
+
+    record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk && tabVisibilityOk, `1x600ms=${time1x}, before=${beforeWrapSvgSec}->after=${afterWrapSvgSec}(exact=${exactWrapOk}), laps=${timeLap1Txt}->${timeLap2Txt}, pause=${timeAtPause}->${timeAfterPauseWait}, tabAutoPauseResume=${tabVisibilityOk}(osc=${visOscBefore}->${visOscAfterHide},${visPreSec}->hide=${visHeldSec}->ret=${visAfterReturnSec})`);
     record("F-02", timeAfterReset === "0.0s / 8.0s", `afterReset=${timeAfterReset}`);
     record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15 && speed2LapOk, `2x600ms=${time2x}, 2xWrap=${time2xWrapTxt}, 2xMulti=${time2xMultiLapTxt}`);
 
-    // #1157 Live-playback switching check (pre -> frame0 -> +500ms) for BOTH Stage Bookmark & Hotspot at 1x speed!
+    // #1220 Option A In-Page Switching Check:
+    // Clicking stage bookmark or hotspot during playback stops old playback & pauses cleanly at target stage start,
+    // holds at target time, and clicking Play resumes smoothly from that target point!
     await wrapPage.locator('[data-speed-btn="1"]').click();
-    // Play from ~1.2s, click stage bookmark HarmonicBloom (6.0s), measure pre, frame0, +500ms
     await wrapPage.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
@@ -377,22 +450,28 @@ async function run() {
     const stageAt0 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
     const stageBtnAfterBookmark = await wrapPage.getByTestId("play-pause-btn").textContent();
     await wrapPage.clock.runFor(500);
+    const stageAtPaused500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    await wrapPage.getByTestId("play-pause-btn").click(); // manual resume from HarmonicBloom 5.20s
+    await wrapPage.clock.runFor(500);
     const stageAt500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
 
-    // Still playing! Now click hotspot gears (1.4s) -> check pre, frame0, +500ms -> 1.9s!
+    // Still playing! Now click hotspot gears (1.4s) -> stops old playback & pauses at 1.40s, then Play resumes -> 1.90s
     const hsPreSec = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
     await wrapPage.locator('[data-hotspot-btn="gears"]').click();
     const hsAt0 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
     const hsBtnAfter = await wrapPage.getByTestId("play-pause-btn").textContent();
     await wrapPage.clock.runFor(500);
+    const hsAtPaused500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
+    await wrapPage.getByTestId("play-pause-btn").click(); // manual resume from gears 1.40s
+    await wrapPage.clock.runFor(500);
     const hsAt500 = Number(await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec"));
     await wrapPage.getByTestId("play-pause-btn").click(); // pause
 
-    // #1178 Audio-Visual Beat Crossing Sync Audit:
-    // Case 1: Playing at 1.2s -> jump to HarmonicBloom (5.20s) -> advance +300ms to 5.50s:
-    //         Must NOT pre-chime at 5.20s, must NOT replay 4.90s G5 (783.99Hz), and MUST fire 5.30s C6 (1046.5Hz) ONCE.
-    // Case 2: Playing at 7.50s (past 7.45s C6) -> jump back to WindUp (0.00s) -> advance 1350ms to 1.35s:
-    //         Must fire ZERO stale chimes across [0.00s, 1.35s].
+    // #1178 + #1220 Audio-Visual Beat Crossing Sync Audit (Option A):
+    // Case 1: Playing at 1.2s -> click HarmonicBloom (5.20s): immediately stops & pauses (0 chimes while paused),
+    //         then Play +300ms to 5.50s fires 5.30s C6 (1046.5Hz) ONCE.
+    // Case 2: Playing at 7.52s (active oscillators) -> click WindUp (0.00s): immediately stops active oscillators (0), pauses at 0.00s,
+    //         then Play 1350ms to 1.35s fires ZERO stale chimes.
     await wrapPage.evaluate(() => {
       window.__audioChimes.length = 0;
       const el = document.getElementById("timeline-scrubber");
@@ -406,6 +485,8 @@ async function run() {
     await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
     await wrapPage.locator('[data-stage-bookmark="HarmonicBloom"]').click();
     const chimesImmediateAt520 = await wrapPage.evaluate(() => window.__audioChimes.length);
+    await wrapPage.clock.runFor(200); // stays paused cleanly at 5.20s
+    await wrapPage.getByTestId("play-pause-btn").click(); // resume from 5.20s
     await wrapPage.clock.runFor(300);
     const chimesBloom = await wrapPage.evaluate(() => [...window.__audioChimes]);
     const bloomSyncOk =
@@ -415,7 +496,7 @@ async function run() {
       chimesBloom[0].domCommittedSec >= 5.3 &&
       chimesBloom[0].domCommittedSec <= 5.36;
 
-    // Case 2: 7.50s -> WindUp (0.00s) -> 1.35s (verifies immediate voice stop on jump + zero stale chimes)
+    // Case 2: 7.52s -> WindUp (0.00s) -> stays paused with 0 active oscillators -> Play 1.35s (zero stale chimes)
     await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
@@ -430,6 +511,7 @@ async function run() {
     await wrapPage.evaluate(() => { window.__audioChimes.length = 0; });
     await wrapPage.locator('[data-stage-bookmark="WindUp"]').click();
     const activeOscAfterZeroJump = await wrapPage.evaluate(() => window.__oscTracker.activeOscCount);
+    await wrapPage.getByTestId("play-pause-btn").click(); // resume from 0.00s
     await wrapPage.clock.runFor(1350);
     const chimesAfterZeroJump = await wrapPage.evaluate(() => [...window.__audioChimes]);
     const zeroJumpClean = activeOscBeforeJump > 0 && activeOscAfterZeroJump === 0 && chimesAfterZeroJump.length === 0;
@@ -502,14 +584,16 @@ async function run() {
     const liveBookmarkOk =
       Math.abs(stagePreSec - 1.3) < 0.15 &&
       Math.abs(stageAt0 - 5.2) <= 0.05 &&
-      Math.abs(stageAt500 - 5.7) <= 0.15 &&
-      stageBtnAfterBookmark === "暂停播放";
+      Math.abs(stageAtPaused500 - 5.2) <= 0.01 &&
+      stageBtnAfterBookmark === "播放动画" &&
+      Math.abs(stageAt500 - 5.7) <= 0.15;
 
     const liveHotspotOk =
       Math.abs(hsPreSec - 5.7) <= 0.15 &&
       Math.abs(hsAt0 - 1.4) <= 0.05 &&
-      Math.abs(hsAt500 - 1.9) <= 0.15 &&
-      hsBtnAfter === "暂停播放";
+      Math.abs(hsAtPaused500 - 1.4) <= 0.01 &&
+      hsBtnAfter === "播放动画" &&
+      Math.abs(hsAt500 - 1.9) <= 0.15;
 
     record("F-05", windStage === "WindUp" && cadStage === "Cadence" && boundariesOk && liveBookmarkOk, `${windStage}->${cadStage}, boundariesOk=${boundariesOk}, liveSwitch=${stagePreSec}->${stageAt0}->${stageAt500}(play=${liveBookmarkOk})`);
     record("Q-03", windStage === "WindUp" && windNotes === "0 / 16", `${windStage}/${windNotes}`);
@@ -570,8 +654,10 @@ async function run() {
     await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.clock.fastForward(40);
     const p154 = await wrapPage.getByTestId("score-roll-plaque").textContent();
-    await wrapPage.clock.fastForward(10);
+    const t154 = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
+    await wrapPage.clock.fastForward(16);
     const p155 = await wrapPage.getByTestId("score-roll-plaque").textContent();
+    const t155 = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
     await wrapPage.getByTestId("play-pause-btn").click();
 
     await wrapPage.evaluate(() => {
@@ -584,8 +670,10 @@ async function run() {
     await wrapPage.getByTestId("play-pause-btn").click();
     await wrapPage.clock.fastForward(40);
     const p744 = await wrapPage.getByTestId("score-roll-plaque").textContent();
-    await wrapPage.clock.fastForward(10);
+    const t744 = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
+    await wrapPage.clock.fastForward(16);
     const p745 = await wrapPage.getByTestId("score-roll-plaque").textContent();
+    const t745 = await wrapPage.locator("#main-luminabox-svg").getAttribute("data-time-sec");
     await wrapPage.getByTestId("play-pause-btn").click();
 
     const plaqueExactStepOk = Boolean(
@@ -602,7 +690,7 @@ async function run() {
 
     record("F-04", maxTimeAttr === "8.00", `maxTime=${maxTimeAttr}`);
     const plaqueBoundsOk = Boolean(plaqueWindText?.includes("待奏") && plaqueWindText?.includes("首拍") && plaqueEndText?.includes("曲终") && !plaqueEndText?.includes("下一拍"));
-    record("F-13", windNotes === "0 / 16" && maxNotes === "16 / 16" && tineDeflectingAt315 && plaqueBoundsOk && plaqueExactStepOk, `wind=${windNotes}, max=${maxNotes}, tine4BentAt3.15=${tineDeflectingAt315}, plaqueExactStepOk=${plaqueExactStepOk}`);
+    record("F-13", windNotes === "0 / 16" && maxNotes === "16 / 16" && tineDeflectingAt315 && plaqueBoundsOk && plaqueExactStepOk, `wind=${windNotes}, max=${maxNotes}, tine4BentAt3.15=${tineDeflectingAt315}, plaqueExactStepOk=${plaqueExactStepOk}(${t154}->${t155},${t744}->${t745})`);
     record("Q-05", maxNotes === "16 / 16" && maxTimeAttr === "8.00", `notes=${maxNotes}, time=${maxTimeAttr}`);
     record("F-06", escStage === "WindUp" && gearsStage === "GearCascade" && mbStage === "CombPluck" && craneStage === "HarmonicBloom" && liveHotspotOk && escBorder.includes("168, 68, 31"), `esc=${escStage}, gears=${gearsStage}, mb=${mbStage}, crane=${craneStage}, liveHotspot=${hsPreSec}->${hsAt0}->${hsAt500}`);
     record("F-07", Boolean(calloutMb?.includes("音筒钢梳")) && (await page.getByTestId("hotspot-stage-sync-btn").count()) === 1, `callout=${calloutMb}`);
