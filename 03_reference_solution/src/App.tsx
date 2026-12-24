@@ -197,12 +197,18 @@ function playMusicBoxChime(
   master.connect(ctx.destination);
 
   const oscs: OscillatorNode[] = [];
-  [1, 2.0, 3.01].forEach((mult, idx) => {
+  [
+    { mult: 1, type: "sine" as OscillatorType, gain: 0.74, decaySec: 0.65 },
+    { mult: 2.0, type: "triangle" as OscillatorType, gain: 0.22, decaySec: 0.42 },
+    { mult: 3.01, type: "triangle" as OscillatorType, gain: 0.1, decaySec: 0.28 },
+    { mult: 4.02, type: "triangle" as OscillatorType, gain: 0.08, decaySec: 0.09 },
+  ].forEach(({ mult, type, gain, decaySec }) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = idx === 0 ? "sine" : "triangle";
+    osc.type = type;
     osc.frequency.setValueAtTime(freqHz * mult, now);
-    g.gain.setValueAtTime(idx === 0 ? 0.75 : idx === 1 ? 0.2 : 0.08, now);
+    g.gain.setValueAtTime(gain, now);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + decaySec);
     osc.connect(g);
     g.connect(master);
     osc.start(now);
@@ -284,6 +290,7 @@ export function App() {
   const [playing, setPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<number>(1);
   const [selectedHotspot, setSelectedHotspot] = useState<HotspotId>("musicbox");
+  const [hoveredHotspot, setHoveredHotspot] = useState<HotspotId | null>(null);
   const [syncHotspotStage, setSyncHotspotStage] = useState<boolean>(true);
   const [spotlightMode, setSpotlightMode] = useState<boolean>(false);
   const [showAcoustic, setShowAcoustic] = useState<boolean>(false);
@@ -429,6 +436,10 @@ export function App() {
   const latestNote = useMemo(() => {
     const passed = NOTES.filter((n) => timeSec >= n.beatSec);
     return passed.length > 0 ? passed[passed.length - 1] : NOTES[0];
+  }, [timeSec]);
+  const nextNote = useMemo(() => {
+    const upcoming = NOTES.find((n) => n.beatSec > timeSec);
+    return upcoming ?? NOTES[0];
   }, [timeSec]);
 
   // Physics-coupled horological kinematics
@@ -693,9 +704,9 @@ export function App() {
                   <stop offset="100%" stopColor="#1D0E08" />
                 </linearGradient>
                 <linearGradient id="cavityBayGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#061214" />
-                  <stop offset="22%" stopColor="#0D2629" />
-                  <stop offset="100%" stopColor="#07171B" />
+                  <stop offset="0%" stopColor="#120C09" />
+                  <stop offset="28%" stopColor="#1B130E" />
+                  <stop offset="100%" stopColor="#100A07" />
                 </linearGradient>
                 <linearGradient id="brassMetalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stopColor="#FEF9C3" />
@@ -740,18 +751,18 @@ export function App() {
                   <stop offset="100%" stopColor="#D97706" />
                 </linearGradient>
                 <radialGradient id="bloomAuraGrad" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#FDE68A" stopOpacity={currentStage.id === "HarmonicBloom" ? "0.46" : "0.18"} />
-                  <stop offset="65%" stopColor="#2DD4BF" stopOpacity={currentStage.id === "HarmonicBloom" ? "0.18" : "0.04"} />
-                  <stop offset="100%" stopColor="#081221" stopOpacity="0" />
+                  <stop offset="0%" stopColor="#F5DEAA" stopOpacity={currentStage.id === "HarmonicBloom" ? "0.38" : "0.14"} />
+                  <stop offset="62%" stopColor="#C89B54" stopOpacity={currentStage.id === "HarmonicBloom" ? "0.14" : "0.03"} />
+                  <stop offset="100%" stopColor="#1A1410" stopOpacity="0" />
                 </radialGradient>
 
-                {/* Authentic Côtes de Genève Movement Brushed Stripes & Perlage */}
+                {/* Authentic Côtes de Genève Movement Brushed Stripes & Warm Bronze Perlage */}
                 <pattern id="genevaStripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
-                  <rect width="7" height="14" fill="#1E293B" />
-                  <rect x="7" width="7" height="14" fill="#273549" />
+                  <rect width="7" height="14" fill="#231E1B" />
+                  <rect x="7" width="7" height="14" fill="#2D2621" />
                 </pattern>
                 <pattern id="perlageGrain" width="12" height="12" patternUnits="userSpaceOnUse">
-                  <circle cx="6" cy="6" r="5" fill="none" stroke="#1E3A3F" strokeWidth="0.7" opacity="0.55" />
+                  <circle cx="6" cy="6" r="5" fill="none" stroke="#3D2E20" strokeWidth="0.65" opacity="0.48" />
                 </pattern>
                 <filter id="partShadow" x="-18%" y="-18%" width="140%" height="145%">
                   <feDropShadow dx="1.5" dy="3" stdDeviation="2.2" floodColor="#000000" floodOpacity="0.58" />
@@ -773,18 +784,26 @@ export function App() {
 
               {/* Editorial Gallery Header Caption (Clean Type Directly on Velvet Backdrop) */}
               <g pointerEvents="none">
-                <text x="26" y="29" fill="#F3ECE0" fontFamily="PingFang SC, Noto Serif SC, serif" fontSize="12" fontWeight="600">
+                <text
+                  data-svg-story-caption="true"
+                  x="26"
+                  y="29"
+                  fill="#FAF3E6"
+                  fontFamily="PingFang SC, Noto Serif SC, serif"
+                  fontSize="12.8"
+                  fontWeight="600"
+                >
                   {stageMeta.story}
                 </text>
-                <line x1="26" y1="38" x2="934" y2="38" stroke="#6E5A44" strokeOpacity="0.45" strokeWidth="0.8" />
+                <line x1="26" y1="39" x2="934" y2="39" stroke="#80694F" strokeOpacity="0.48" strokeWidth="0.8" />
                 <text
                   data-svg-focus-callout="true"
                   x="934"
                   y="29"
                   textAnchor="end"
-                  fill="#E5C27D"
+                  fill="#E8C888"
                   fontFamily="ui-monospace, PingFang SC, monospace"
-                  fontSize="11"
+                  fontSize="11.4"
                   fontWeight="600"
                 >
                   {focusCalloutLabel}
@@ -836,6 +855,20 @@ export function App() {
                 <ellipse cx="480" cy="76" rx="16" ry="5" fill="url(#brassMetalGrad)" />
                 <circle cx="480" cy="63" r="9.5" fill="url(#brassMetalGrad)" stroke="#F3E2BA" strokeWidth="1.2" />
                 <circle cx="477" cy="60" r="2.5" fill="#FFFFFF" opacity="0.65" />
+                {/* Subtle Warm Resonance Dust Motes Rising Under Glass Cloche */}
+                {[
+                  [354, 240, 1.4], [392, 162, 1.1], [438, 128, 1.3],
+                  [524, 134, 1.2], [568, 178, 1.5], [608, 246, 1.2],
+                ].map(([mx, my, mr], idx) => (
+                  <circle
+                    key={`mote-${idx}`}
+                    cx={mx + Math.sin(timeSec * 1.6 + idx) * 4}
+                    cy={my - progress * (10 + idx * 3)}
+                    r={mr}
+                    fill="#F3E2BA"
+                    opacity={currentStage.id === "HarmonicBloom" ? 0.52 : 0.2}
+                  />
+                ))}
               </g>
 
               {/* True 2.5D Extruded Walnut Music-Box Cabinet (Top Deck Plane + Cutaway Front Wall + Brass Feet) */}
@@ -870,12 +903,12 @@ export function App() {
                 {/* Cast Top Cavity Shadow Lip simulating box wall thickness */}
                 <rect x="88" y="354" width="784" height="11" rx="4" fill="#000000" opacity="0.52" />
 
-                {/* Machined Côtes de Genève Silver Movement Bridge Plates behind Mechanisms */}
-                <path d="M 104 374 L 284 374 C 292 374, 294 486, 282 486 L 104 486 Z" fill="url(#genevaStripes)" stroke="#64748B" strokeWidth="1.2" opacity="0.88" />
-                <path d="M 310 384 C 345 372, 490 372, 522 388 L 522 486 L 310 486 Z" fill="url(#genevaStripes)" stroke="#64748B" strokeWidth="1.2" opacity="0.88" />
-                <ChamferScrew x={112} y={382} />
+                {/* Machined Côtes de Genève Dark Bronze Movement Bridge Plates behind Mechanisms */}
+                <path d="M 104 378 L 284 378 C 292 378, 294 486, 282 486 L 104 486 Z" fill="url(#genevaStripes)" stroke="#755D43" strokeWidth="1.1" opacity="0.9" />
+                <path d="M 310 386 C 345 376, 490 376, 522 390 L 522 486 L 310 486 Z" fill="url(#genevaStripes)" stroke="#755D43" strokeWidth="1.1" opacity="0.9" />
+                <ChamferScrew x={112} y={386} />
                 <ChamferScrew x={276} y={478} />
-                <ChamferScrew x={318} y={392} />
+                <ChamferScrew x={318} y={394} />
                 <ChamferScrew x={514} y={478} />
 
                 {/* Brass Engraved Front Escutcheon Plaque */}
@@ -890,10 +923,13 @@ export function App() {
                 data-hotspot="escapement"
                 className={focusClass("escapement")}
                 style={{ cursor: "pointer" }}
+                onMouseEnter={() => setHoveredHotspot("escapement")}
+                onMouseLeave={() => setHoveredHotspot(null)}
                 onClick={() => selectHotspot("escapement")}
               >
                 <rect x="20" y="354" width="278" height="146" fill="transparent" />
-                <text x="122" y="369" fill="#D9C7A3" fontFamily="PingFang SC, serif" fontSize="10.2" fontWeight="600">
+                <rect x="114" y="357" width="166" height="16" rx="2" fill="#17100C" stroke="#7A5B36" strokeOpacity="0.7" strokeWidth="0.8" />
+                <text x="197" y="368.5" textAnchor="middle" fill="#E6D3AF" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
                   1. 发条盒与瑞士擒纵机构
                 </text>
 
@@ -950,13 +986,14 @@ export function App() {
                 </g>
                 <RubyChaton x={256} y={444} r={3.6} />
 
-                {selectedHotspot === "escapement" && (
+                {(selectedHotspot === "escapement" || hoveredHotspot === "escapement") && (
                   <path
                     d="M 94 382 L 94 370 L 108 370 M 280 370 L 294 370 L 294 382 M 94 480 L 94 494 L 108 494 M 280 494 L 294 494 L 294 480"
                     fill="none"
                     stroke="#E5C27D"
-                    strokeWidth="1.6"
-                    className="hotspot-pulse"
+                    strokeOpacity={selectedHotspot === "escapement" ? 1 : 0.45}
+                    strokeWidth={selectedHotspot === "escapement" ? "1.6" : "1.1"}
+                    className={selectedHotspot === "escapement" ? "hotspot-pulse" : undefined}
                   />
                 )}
               </g>
@@ -966,10 +1003,13 @@ export function App() {
                 data-hotspot="gears"
                 className={focusClass("gears")}
                 style={{ cursor: "pointer" }}
+                onMouseEnter={() => setHoveredHotspot("gears")}
+                onMouseLeave={() => setHoveredHotspot(null)}
                 onClick={() => selectHotspot("gears")}
               >
                 <rect x="302" y="354" width="232" height="146" fill="transparent" />
-                <text x="316" y="369" fill="#D9C7A3" fontFamily="PingFang SC, serif" fontSize="10.2" fontWeight="600">
+                <rect x="314" y="357" width="188" height="16" rx="2" fill="#17100C" stroke="#7A5B36" strokeOpacity="0.7" strokeWidth="0.8" />
+                <text x="408" y="368.5" textAnchor="middle" fill="#E6D3AF" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
                   2. 48T:16T:32T 立体咬合轮系
                 </text>
 
@@ -988,13 +1028,14 @@ export function App() {
                 <Gear3D cx={418} cy={419} angle={gear16Angle} path={gear16Path} topFill="url(#steelBevelGrad)" depthFill="#334155" hubR={4.8} rubyR={2.6} tag="16T" />
                 <Gear3D cx={466} cy={436} angle={gear32Angle} path={gear32Path} topFill="url(#brassMetalGrad)" depthFill="#78350F" hubR={6.2} rubyR={3.2} tag="32T" showScrew />
 
-                {selectedHotspot === "gears" && (
+                {(selectedHotspot === "gears" || hoveredHotspot === "gears") && (
                   <path
                     d="M 304 382 L 304 370 L 318 370 M 514 370 L 528 370 L 528 382 M 304 480 L 304 494 L 318 494 M 514 494 L 528 494 L 528 480"
                     fill="none"
                     stroke="#E5C27D"
-                    strokeWidth="1.6"
-                    className="hotspot-pulse"
+                    strokeOpacity={selectedHotspot === "gears" ? 1 : 0.45}
+                    strokeWidth={selectedHotspot === "gears" ? "1.6" : "1.1"}
+                    className={selectedHotspot === "gears" ? "hotspot-pulse" : undefined}
                   />
                 )}
               </g>
@@ -1004,10 +1045,13 @@ export function App() {
                 data-hotspot="musicbox"
                 className={focusClass("musicbox")}
                 style={{ cursor: "pointer" }}
+                onMouseEnter={() => setHoveredHotspot("musicbox")}
+                onMouseLeave={() => setHoveredHotspot(null)}
                 onClick={() => selectHotspot("musicbox")}
               >
                 <rect x="542" y="354" width="324" height="146" fill="transparent" />
-                <text x="556" y="369" fill="#D9C7A3" fontFamily="PingFang SC, serif" fontSize="10.2" fontWeight="600">
+                <rect x="556" y="357" width="166" height="16" rx="2" fill="#17100C" stroke="#7A5B36" strokeOpacity="0.7" strokeWidth="0.8" />
+                <text x="639" y="368.5" textAnchor="middle" fill="#E6D3AF" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
                   3. 乐谱滚筒与 12 音悬臂钢梳
                 </text>
 
@@ -1080,39 +1124,46 @@ export function App() {
                         data-active-tine={activeNote ? "true" : "false"}
                         d={tineD}
                         fill="none"
-                        stroke={activeNote ? "#FDE047" : "#E2E8F0"}
+                        stroke={activeNote ? "#F3E2BA" : "#E2E8F0"}
                         strokeWidth={activeNote ? "3.2" : "2.4"}
                         strokeLinecap="round"
                       />
-                      {activeNote && <circle cx={baseX + tipDx} cy={tipY} r="4.2" fill="#FEF08A" />}
+                      {activeNote && (
+                        <polygon
+                          points={`${baseX + tipDx},${tipY - 6.2} ${baseX + tipDx + 1.8},${tipY - 1.8} ${baseX + tipDx + 6.2},${tipY} ${baseX + tipDx + 1.8},${tipY + 1.8} ${baseX + tipDx},${tipY + 6.2} ${baseX + tipDx - 1.8},${tipY + 1.8} ${baseX + tipDx - 6.2},${tipY} ${baseX + tipDx - 1.8},${tipY - 1.8}`}
+                          fill="#FAF3E6"
+                        />
+                      )}
                     </g>
                   );
                 })}
 
-                {/* Side Note Pitch Readout Plaque inside Bay 3 */}
-                <g transform="translate(734, 378)">
-                  <rect x="0" y="0" width="122" height="110" rx="4" fill="#17120E" stroke="#8E6C3E" strokeWidth="1.2" />
-                  <text x="12" y="22" fill="#B5A48B" fontFamily="PingFang SC, serif" fontSize="10" fontWeight="600">
-                    实时简谱
+                {/* Side Mechanical Score Roll Plaque inside Bay 3 */}
+                <g transform="translate(734, 372)">
+                  <rect x="0" y="0" width="124" height="118" rx="4" fill="#17100C" stroke="#8E6C3E" strokeWidth="1.2" />
+                  <text x="11" y="20" fill="#B5A48B" fontFamily="PingFang SC, serif" fontSize="9.8" fontWeight="600">
+                    曲目音窗 · {playedNotesCount}/{NOTES.length}
                   </text>
-                  <text x="12" y="54" fill="#F3ECE0" fontFamily="monospace" fontSize="22" fontWeight="700">
+                  <text x="11" y="49" fill="#FAF3E6" fontFamily="monospace" fontSize="22" fontWeight="700">
                     ♪ {latestNote.note}
                   </text>
-                  <text x="12" y="75" fill="#D4BE98" fontFamily="monospace" fontSize="10.5" fontWeight="600">
-                    {latestNote.freqHz.toFixed(0)} Hz
+                  <text x="11" y="68" fill="#D4BE98" fontFamily="monospace" fontSize="10.2" fontWeight="600">
+                    {latestNote.freqHz.toFixed(0)} Hz · {latestNote.motif}
                   </text>
-                  <text x="12" y="96" fill="#C89B54" fontFamily="PingFang SC, sans-serif" fontSize="10.5" fontWeight="600">
-                    {latestNote.motif} ({playedNotesCount}/{NOTES.length})
+                  <line x1="11" y1="80" x2="113" y2="80" stroke="#5A4632" strokeWidth="0.8" />
+                  <text x="11" y="102" fill="#C89B54" fontFamily="PingFang SC, monospace" fontSize="10" fontWeight="600">
+                    下一拍：♪ {nextNote.note} ({nextNote.beatSec.toFixed(2)}s)
                   </text>
                 </g>
 
-                {selectedHotspot === "musicbox" && (
+                {(selectedHotspot === "musicbox" || hoveredHotspot === "musicbox") && (
                   <path
                     d="M 544 382 L 544 370 L 558 370 M 846 370 L 860 370 L 860 382 M 544 480 L 544 494 L 558 494 M 846 494 L 860 494 L 860 480"
                     fill="none"
                     stroke="#E5C27D"
-                    strokeWidth="1.6"
-                    className="hotspot-pulse"
+                    strokeOpacity={selectedHotspot === "musicbox" ? 1 : 0.45}
+                    strokeWidth={selectedHotspot === "musicbox" ? "1.6" : "1.1"}
+                    className={selectedHotspot === "musicbox" ? "hotspot-pulse" : undefined}
                   />
                 )}
               </g>
@@ -1124,6 +1175,8 @@ export function App() {
                 className={focusClass("crane")}
                 transform={`translate(480, ${254 - pedestalLift})`}
                 style={{ cursor: "pointer" }}
+                onMouseEnter={() => setHoveredHotspot("crane")}
+                onMouseLeave={() => setHoveredHotspot(null)}
                 onClick={() => selectHotspot("crane")}
                 filter="url(#partShadow)"
               >
@@ -1170,21 +1223,23 @@ export function App() {
                   <RubyChaton x={2} y={4} r={2.4} />
                 </g>
 
-                {/* Near Sunlit Origami Primary Wing & Articulated Outer Wingtip */}
+                {/* Near Sunlit Origami Primary Wing & Articulated Outer Wingtip with Crisp Crease Rib */}
                 <g transform={`translate(4, -6) rotate(${-craneWingDeg})`}>
                   <polygon points="0,0 -52,-54 -8,-84 22,-18" fill="url(#craneIvoryTopGrad)" stroke="#9A5B25" strokeWidth="1.6" />
                   <polygon points="-8,-84 -42,-104 -92,-76 -52,-54" fill="#FAF6EE" stroke="#C89B54" strokeWidth="1.5" />
                   <line x1="0" y1="0" x2="-52" y2="-54" stroke="#9A5B25" strokeWidth="1.3" />
+                  <line x1="-8" y1="-84" x2="-52" y2="-54" stroke="#D4B27A" strokeWidth="1.1" opacity="0.8" />
                   <RubyChaton x={0} y={0} r={2.6} />
                 </g>
 
-                {selectedHotspot === "crane" && (
+                {(selectedHotspot === "crane" || hoveredHotspot === "crane") && (
                   <path
                     d="M -112 -96 L -112 -112 L -94 -112 M 94 -112 L 112 -112 L 112 -96 M -112 24 L -112 40 L -94 40 M 94 40 L 112 40 L 112 24"
                     fill="none"
                     stroke="#E5C27D"
-                    strokeWidth="1.6"
-                    className="hotspot-pulse"
+                    strokeOpacity={selectedHotspot === "crane" ? 1 : 0.45}
+                    strokeWidth={selectedHotspot === "crane" ? "1.6" : "1.1"}
+                    className={selectedHotspot === "crane" ? "hotspot-pulse" : undefined}
                   />
                 )}
               </g>
@@ -1257,7 +1312,7 @@ export function App() {
                 </div>
               </div>
               <div className="ledger-cell">
-                <div className="ledger-label">当前乐章</div>
+                <div className="ledger-label">当前乐章 · {currentStage.labelZh}</div>
                 <div data-testid="hud-stage" className="ledger-val">
                   {currentStage.id}
                 </div>

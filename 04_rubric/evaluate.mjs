@@ -183,7 +183,7 @@ async function run() {
       const inspP = inspCard?.querySelector("p");
       const inspBg = inspCard ? compositeBg(getComputedStyle(inspCard).backgroundColor, [250, 247, 241]) : [250, 247, 241];
       const inspRoleContrast = inspP ? ratio(getComputedStyle(inspP).color, `rgb(${inspBg.join(",")})`) : 0;
-      const stageStory = document.querySelector("#main-luminabox-svg text");
+      const stageStory = document.querySelector('#main-luminabox-svg [data-svg-story-caption]');
       const stageCallout = document.querySelector('#main-luminabox-svg [data-svg-focus-callout]');
       const stageTextContrast = Math.min(worstContrastForText(stageStory), worstContrastForText(stageCallout));
       return {
