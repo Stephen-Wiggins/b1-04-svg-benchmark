@@ -267,11 +267,31 @@ async function run() {
     await clockPage.getByTestId("play-pause-btn").click();
     await clockPage.getByTestId("reset-btn").click();
     const timeAfterReset = await clockPage.getByTestId("hud-time").textContent();
+    await clockPage.locator('[data-speed-btn="0.5"]').click();
+    const speed05Active = await clockPage.locator('[data-speed-btn="0.5"]').evaluate((el) => el.classList.contains("active"));
+    await clockPage.getByTestId("play-pause-btn").click();
+    await clockPage.clock.runFor(600);
+    const time05x = await clockPage.getByTestId("hud-time").textContent();
+    await clockPage.getByTestId("play-pause-btn").click();
+    await clockPage.getByTestId("reset-btn").click();
     await clockPage.locator('[data-speed-btn="2"]').click();
     const speed2Active = await clockPage.locator('[data-speed-btn="2"]').evaluate((el) => el.classList.contains("active"));
     await clockPage.getByTestId("play-pause-btn").click();
     await clockPage.clock.runFor(600);
     const time2x = await clockPage.getByTestId("hud-time").textContent();
+
+    // #1236 F-04 verification: dragging timeline scrubber mid-playback MUST pause cleanly and hold position
+    await clockPage.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "2.5");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await clockPage.clock.runFor(500);
+    const scrubPlayingAttr = await clockPage.locator("#main-biosynth-svg").getAttribute("data-playing");
+    const scrubHeldSec = await clockPage.locator("#main-biosynth-svg").getAttribute("data-time-sec");
+    const midPlayScrubPauseOk = scrubPlayingAttr === "false" && scrubHeldSec === "2.50";
     await clockCtx.close();
 
     const wrapCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -332,11 +352,12 @@ async function run() {
     const multiLapOk = Math.abs(parseFloat((timeLap1Txt || "0").split("s")[0]) - 0.6) <= 0.25;
     const pauseHoldOk = timeAtPause === timeAfterPauseWait;
     const t1 = parseFloat((time1x || "0").split("s")[0]);
+    const t05 = parseFloat((time05x || "0").split("s")[0]);
     const t2 = parseFloat((time2x || "0").split("s")[0]);
 
     record("F-01", Math.abs(t1 - 4.6) <= 0.15 && wrapOk && multiLapOk && pauseHoldOk && tabVisibilityOk, `1x=${time1x}, exactWrap=${exactWrapOk}, tabAuto=${tabVisibilityOk}`);
     record("F-02", timeAfterReset === "0.0s / 8.0s", `reset=${timeAfterReset}`);
-    record("F-03", speed2Active && Math.abs(t2 - 1.2) <= 0.15, `2x600ms=${time2x}`);
+    record("F-03", speed05Active && Math.abs(t05 - 0.3) <= 0.08 && speed2Active && Math.abs(t2 - 1.2) <= 0.15, `0.5x600ms=${time05x}, 2x600ms=${time2x}`);
 
     // 16ms boundary C1 velocity probe across all 4 biological stage boundaries (1.5 / 3.2 / 5.0 / 6.6)
     let microC1Ok = true;
@@ -504,7 +525,7 @@ async function run() {
 
     record("Q-03", initStage === "Initiation" && initPept === "0 / 8" && Boolean(initCodon?.includes("AUG")), `${initStage}/${initPept}/${initCodon}`);
     record("Q-04", transStage === "Translocation" && transPept === "6 / 8" && transProg === "63%", `${transStage}/${transPept}/${transProg}`);
-    record("F-04", maxTimeAttr === "8.00", `maxTime=${maxTimeAttr}`);
+    record("F-04", maxTimeAttr === "8.00" && midPlayScrubPauseOk, `maxTime=${maxTimeAttr}, midPlayScrubPause=${midPlayScrubPauseOk}(${scrubHeldSec})`);
     record("Q-05", maxPept === "8 / 8" && maxProg === "100%" && Boolean(maxCodon?.includes("UGA")), `${maxPept}/${maxProg}/${maxCodon}`);
     record("V-07", erf1Count === 1 && nodes8s === 8, `erf1=${erf1Count}, nodes8s=${nodes8s}`);
     record("F-08", nodes0s === 0 && nodes4s === 4 && nodes8s === 8, `aaNodes=${nodes0s}->${nodes4s}->${nodes8s}`);
@@ -590,7 +611,45 @@ async function run() {
     });
     const exp400 = await captureExportPair(page, { timeStr: "4.00", stage: "PeptideBond", aaCount: 4 });
 
-    // 7.40s Termination + ReducedMotion ON + ATP hotspot screenshot 03
+    // #1236 Strict 3-way Codon Verification (SVG active capsule x-center == HUD == JSON export) at 3.20s & 5.00s
+    const verifyCodonAlignment = async (targetSec, expCode) => {
+      await page.evaluate((v) => {
+        const el = document.getElementById("timeline-scrubber");
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+        setter.call(el, String(v));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, targetSec);
+      const hudTxt = await page.getByTestId("hud-codon").textContent();
+      const svgMeta = await page.evaluate(() => {
+        const active = document.querySelectorAll('#main-biosynth-svg [data-codon-pill][data-active-codon="true"]');
+        if (active.length !== 1) return { count: active.length, code: null, xCenter: -1 };
+        const el = active[0];
+        const svg = document.getElementById("main-biosynth-svg");
+        const sr = svg.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const xCenter = ((r.left + r.right) / 2 - sr.left) * (960 / sr.width);
+        return { count: 1, code: el.getAttribute("data-codon-pill"), xCenter: Number(xCenter.toFixed(1)) };
+      });
+      const [specDl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-spec-btn").click()]);
+      const jsonObj = JSON.parse(fs.readFileSync(await specDl.path(), "utf-8"));
+      return {
+        ok:
+          svgMeta.count === 1 &&
+          svgMeta.code === expCode &&
+          svgMeta.xCenter >= 460 &&
+          svgMeta.xCenter <= 500 &&
+          Boolean(hudTxt?.includes(expCode)) &&
+          jsonObj.activeCodon?.code === expCode,
+        svgMeta,
+        hudTxt,
+        jsonCode: jsonObj.activeCodon?.code,
+      };
+    };
+    const codonAlign32 = await verifyCodonAlignment(3.2, "CGC");
+    const codonAlign50 = await verifyCodonAlignment(5.0, "GAA");
+
+    // 7.40s Termination + ReducedMotion ON (asserts animation: none on .hotspot-pulse!) + ATP hotspot screenshot 03
     await page.evaluate(() => {
       const el = document.getElementById("timeline-scrubber");
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
@@ -603,10 +662,13 @@ async function run() {
     await page.getByTestId("reduced-motion-btn").click();
     const redAttr = await page.locator("[data-reduced-motion]").first().getAttribute("data-reduced-motion");
     const playDisabled = await page.getByTestId("play-pause-btn").isDisabled();
+    const pulseAnimStopped = await page.locator("#main-biosynth-svg .hotspot-pulse").first().evaluate((el) => getComputedStyle(el).animationName === "none");
     await page.getByTestId("spotlight-toggle-btn").click();
     await page.screenshot({ path: path.join(ssDir, "03_atp_reduced_motion.png"), fullPage: false });
 
     const codonContractOk =
+      codonAlign32.ok &&
+      codonAlign50.ok &&
       exp146.specJson.activeCodon.kind === "amino_acid" &&
       exp146.specJson.activeCodon.releaseFactor === null &&
       exp740.specJson.activeCodon.code === "UGA" &&
@@ -618,10 +680,10 @@ async function run() {
       exp146.specJson.kinematics.mrnaSlidePx > exp400.specJson.kinematics.mrnaSlidePx &&
       exp400.specJson.kinematics.mrnaSlidePx > exp740.specJson.kinematics.mrnaSlidePx;
 
-    record("V-06", redAttr === "true", `reducedMotion=${redAttr}`);
+    record("V-06", redAttr === "true" && pulseAnimStopped, `reducedMotion=${redAttr}, pulseStopped=${pulseAnimStopped}`);
     record("F-10", redAttr === "true" && playDisabled, `disabled=${playDisabled}`);
     record("F-11", exp146.ok && exp400.ok && exp740.ok, `1.46=${exp146.ok}, 4.00=${exp400.ok}, 7.40=${exp740.ok}`);
-    record("F-12", codonContractOk, `1.46=${exp146.specJson.activeCodon.code}/${exp146.specJson.activeCodon.aa}, 7.40=${exp740.specJson.activeCodon.code}->${exp740.specJson.activeCodon.releaseFactor}`);
+    record("F-12", codonContractOk, `3.20=${codonAlign32.svgMeta.code}@${codonAlign32.svgMeta.xCenter}, 5.00=${codonAlign50.svgMeta.code}@${codonAlign50.svgMeta.xCenter}, 7.40=${exp740.specJson.activeCodon.code}->${exp740.specJson.activeCodon.releaseFactor}`);
     record("F-14", mrnaMonotonicOk, `slide=${exp146.specJson.kinematics.mrnaSlidePx}->${exp400.specJson.kinematics.mrnaSlidePx}->${exp740.specJson.kinematics.mrnaSlidePx}`);
     record("Q-07", exp146.ok && exp400.ok && exp740.ok && exp740.ast.hasErf1, `7.40_hasErf1=${exp740.ast.hasErf1}`);
 

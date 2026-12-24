@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import tokens from "./tokens.json";
 import seqData from "./translation_sequence.json";
-import { buildPolypeptide3D, clamp01, smoothBlend, smoothstep } from "./bio3d";
+import { buildPolypeptide3D, smoothBlend, smoothstep } from "./bio3d";
 
 type HotspotId = "ribosome" | "mrna" | "trna" | "atp";
 
@@ -205,11 +205,22 @@ export function App() {
   const releaseLiftPx = smoothstep(6.6, 8.0, timeSec) * 28;
   const aminoAcidsCount = peptide3D.nodesSorted.length;
 
-  const activeCodon = useMemo<CodonItem>(() => {
-    if (currentStage.id === "Termination") return STOP_CODON;
-    const idx = Math.min(7, Math.floor(clamp01(timeSec / 6.59) * 8));
-    return CODING_CODONS[idx];
-  }, [timeSec, currentStage.id]);
+  // Single source of truth for mRNA reading progress (codon i centered cleanly at reading window x = 480)
+  const readingCoord = smoothBlend(
+    [
+      { t: 0.0, v: 0.0 },
+      { t: 1.5, v: 1.0 },
+      { t: 3.2, v: 3.0 },
+      { t: 4.0, v: 4.0 },
+      { t: 5.0, v: 6.0 },
+      { t: 6.6, v: 8.0 },
+      { t: 8.0, v: 8.05 },
+    ],
+    timeSec,
+  );
+  const activeCodonIndex = currentStage.id === "Termination" ? 8 : Math.min(7, Math.max(0, Math.round(readingCoord)));
+  const activeCodon = ALL_CODONS[activeCodonIndex];
+  const mrnaSlidePx = 170 - readingCoord * 62;
 
   // C1-smooth continuous biological kinematics across all stage boundaries (1.5 / 3.2 / 5.0 / 6.6)
   const clampGap = smoothBlend(
@@ -220,18 +231,6 @@ export function App() {
       { t: 5.0, v: 3 },
       { t: 6.6, v: 6 },
       { t: 8.0, v: 24 },
-    ],
-    timeSec,
-  );
-
-  const mrnaSlidePx = smoothBlend(
-    [
-      { t: 0.0, v: 170 },
-      { t: 1.5, v: 108 },
-      { t: 3.2, v: 26 },
-      { t: 5.0, v: -84 },
-      { t: 6.6, v: -232 },
-      { t: 8.0, v: -260 },
     ],
     timeSec,
   );
@@ -651,24 +650,28 @@ export function App() {
                     <path d="M 60 330 C 260 318, 480 342, 700 328 C 790 322, 850 328, 904 330" fill="none" stroke="#0F172A" strokeWidth="14" strokeLinecap="round" opacity="0.6" />
                     <path d="M 60 328 C 260 316, 480 340, 700 326 C 790 320, 850 326, 904 328" fill="none" stroke="url(#mrnaRibbonGrad)" strokeWidth="10" strokeLinecap="round" />
 
-                    {/* Smoothly sliding 3D codon pills (AUG .. CAG + UGA stop signal) */}
+                    {/* Smoothly sliding 3D codon pills (AUG .. CAG + UGA stop signal) synced 1:1 with activeCodonIndex */}
                     <g transform={`translate(${mrnaSlidePx.toFixed(1)}, 0)`}>
                       {ALL_CODONS.map((cd, idx) => {
                         const x = 310 + idx * 62;
-                        const worldX = x + mrnaSlidePx;
-                        const inCenter = Math.abs(worldX - 480) < 40;
+                        const isActivePill = idx === activeCodonIndex;
                         const isStop = cd.kind === "stop_codon";
                         return (
-                          <g key={cd.code} transform={`translate(${x}, 328)`}>
+                          <g
+                            key={cd.code}
+                            data-codon-pill={cd.code}
+                            data-active-codon={isActivePill ? "true" : "false"}
+                            transform={`translate(${x}, 328)`}
+                          >
                             <rect
                               x="-24"
                               y="-14"
                               width="48"
                               height="28"
                               rx="7"
-                              fill={isStop ? "#7C2D12" : inCenter ? "#1E3A8A" : "#172554"}
-                              stroke={isStop ? "#F97316" : inCenter ? "#93C5FD" : "#3B82F6"}
-                              strokeWidth={inCenter ? "2" : "1.2"}
+                              fill={isStop ? "#7C2D12" : isActivePill ? "#1E40AF" : "#172554"}
+                              stroke={isStop ? (isActivePill ? "#FDBA74" : "#F97316") : isActivePill ? "#E0F2FE" : "#3B82F6"}
+                              strokeWidth={isActivePill ? "2.4" : "1.2"}
                             />
                             <text x="0" y="3.5" textAnchor="middle" fill="#FAF6EE" fontFamily="monospace" fontSize="11.5" fontWeight="700">
                               {cd.code}
@@ -816,11 +819,11 @@ export function App() {
                     </text>
                   </g>
 
-                  {/* eRF1 Release Scissor Factor Docking at Stop Codon UGA during Termination */}
+                  {/* eRF1 Release Scissor Factor Docking Directly Over Centered Stop Codon UGA (x=480) */}
                   {erf1Presence > 0.02 && (
                     <g
                       data-erf1-active="true"
-                      transform={`translate(${(630 - erf1Presence * 66).toFixed(1)}, ${(204 + erf1Presence * 64).toFixed(1)})`}
+                      transform={`translate(${(546 - erf1Presence * 66).toFixed(1)}, ${(204 + erf1Presence * 64).toFixed(1)})`}
                       opacity={erf1Presence}
                       filter="url(#bioDepthShadow)"
                     >
