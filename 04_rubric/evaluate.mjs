@@ -559,9 +559,50 @@ async function run() {
       return !d.endsWith(".00 417.4") && d.includes("Q ");
     });
 
+    // Check exact 1.54 -> 1.55s & 7.44 -> 7.45s plaque boundary transitions + final-note removal of "下一拍"
+    await wrapPage.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "1.5");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await wrapPage.getByTestId("play-pause-btn").click();
+    await wrapPage.clock.fastForward(40);
+    const p154 = await wrapPage.getByTestId("score-roll-plaque").textContent();
+    await wrapPage.clock.fastForward(10);
+    const p155 = await wrapPage.getByTestId("score-roll-plaque").textContent();
+    await wrapPage.getByTestId("play-pause-btn").click();
+
+    await wrapPage.evaluate(() => {
+      const el = document.getElementById("timeline-scrubber");
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(el, "7.4");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await wrapPage.getByTestId("play-pause-btn").click();
+    await wrapPage.clock.fastForward(40);
+    const p744 = await wrapPage.getByTestId("score-roll-plaque").textContent();
+    await wrapPage.clock.fastForward(10);
+    const p745 = await wrapPage.getByTestId("score-roll-plaque").textContent();
+    await wrapPage.getByTestId("play-pause-btn").click();
+
+    const plaqueExactStepOk = Boolean(
+      p154?.includes("待奏") &&
+        p154?.includes("首拍") &&
+        p155?.includes("♪ C5") &&
+        p155?.includes("下一拍") &&
+        p744?.includes("♪ E6") &&
+        p744?.includes("下一拍") &&
+        p745?.includes("♪ C6") &&
+        p745?.includes("曲终") &&
+        !p745?.includes("下一拍"),
+    );
+
     record("F-04", maxTimeAttr === "8.00", `maxTime=${maxTimeAttr}`);
-    const plaqueBoundsOk = Boolean(plaqueWindText?.includes("待奏") && plaqueWindText?.includes("首拍") && plaqueEndText?.includes("曲终"));
-    record("F-13", windNotes === "0 / 16" && maxNotes === "16 / 16" && tineDeflectingAt315 && plaqueBoundsOk, `wind=${windNotes}, max=${maxNotes}, tine4BentAt3.15=${tineDeflectingAt315}, plaqueBoundsOk=${plaqueBoundsOk}`);
+    const plaqueBoundsOk = Boolean(plaqueWindText?.includes("待奏") && plaqueWindText?.includes("首拍") && plaqueEndText?.includes("曲终") && !plaqueEndText?.includes("下一拍"));
+    record("F-13", windNotes === "0 / 16" && maxNotes === "16 / 16" && tineDeflectingAt315 && plaqueBoundsOk && plaqueExactStepOk, `wind=${windNotes}, max=${maxNotes}, tine4BentAt3.15=${tineDeflectingAt315}, plaqueExactStepOk=${plaqueExactStepOk}`);
     record("Q-05", maxNotes === "16 / 16" && maxTimeAttr === "8.00", `notes=${maxNotes}, time=${maxTimeAttr}`);
     record("F-06", escStage === "WindUp" && gearsStage === "GearCascade" && mbStage === "CombPluck" && craneStage === "HarmonicBloom" && liveHotspotOk && escBorder.includes("168, 68, 31"), `esc=${escStage}, gears=${gearsStage}, mb=${mbStage}, crane=${craneStage}, liveHotspot=${hsPreSec}->${hsAt0}->${hsAt500}`);
     record("F-07", Boolean(calloutMb?.includes("音筒钢梳")) && (await page.getByTestId("hotspot-stage-sync-btn").count()) === 1, `callout=${calloutMb}`);
