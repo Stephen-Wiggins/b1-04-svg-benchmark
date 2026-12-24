@@ -205,7 +205,7 @@ export function App() {
   const releaseLiftPx = smoothstep(6.6, 8.0, timeSec) * 28;
   const aminoAcidsCount = peptide3D.nodesSorted.length;
 
-  // Single source of truth for mRNA reading progress (codon i centered cleanly at reading window x = 480)
+  // Single source of truth for mRNA reading progress (CAG->UGA midpoint occurs strictly at 6.60s Termination boundary)
   const readingCoord = smoothBlend(
     [
       { t: 0.0, v: 0.0 },
@@ -213,12 +213,14 @@ export function App() {
       { t: 3.2, v: 3.0 },
       { t: 4.0, v: 4.0 },
       { t: 5.0, v: 6.0 },
-      { t: 6.6, v: 8.0 },
+      { t: 6.0, v: 7.0 },
+      { t: 6.6, v: 7.5 },
+      { t: 7.4, v: 8.0 },
       { t: 8.0, v: 8.05 },
     ],
     timeSec,
   );
-  const activeCodonIndex = currentStage.id === "Termination" ? 8 : Math.min(7, Math.max(0, Math.round(readingCoord)));
+  const activeCodonIndex = Math.min(8, Math.max(0, Math.round(readingCoord)));
   const activeCodon = ALL_CODONS[activeCodonIndex];
   const mrnaSlidePx = 170 - readingCoord * 62;
 
